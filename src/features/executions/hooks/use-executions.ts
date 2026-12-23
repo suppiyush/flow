@@ -1,5 +1,7 @@
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useTRPC } from "@/trpc/client";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { useExecutionParams } from "./use-execution-params";
 
 export const useSuspenseExecutions = () => {
@@ -10,5 +12,20 @@ export const useSuspenseExecutions = () => {
 
 export const useSuspenseExecution = (id: string) => {
   const trpc = useTRPC();
-  return useSuspenseQuery(trpc.executions.getOne.queryOptions({ id }));
+  return useSuspenseQuery({
+    ...trpc.executions.getOne.queryOptions({ id }),
+    // Refresh while the run is still going.
+    refetchInterval: ({ state }) => (["PENDING", "RUNNING"].includes(state.data?.status ?? "") ? 1000 : false),
+  });
+};
+
+export const useResumeExecution = () => {
+  const trpc = useTRPC();
+  const router = useRouter();
+  return useMutation(
+    trpc.executions.resume.mutationOptions({
+      onSuccess: ({ id }) => router.push(`/executions/${id}`),
+      onError: (error) => toast.error(error.message),
+    }),
+  );
 };

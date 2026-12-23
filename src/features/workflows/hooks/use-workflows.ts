@@ -1,7 +1,6 @@
-import { useTRPC } from "@/trpc/client";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useTRPC } from "@/trpc/client";
 import { useWorkflowsParams } from "./use-workflow-params";
 
 export const useSuspenseWorkflows = () => {
@@ -17,7 +16,7 @@ export const useCreateWorkflow = () => {
   return useMutation(
     trpc.workflows.create.mutationOptions({
       onSuccess: (data) => {
-        toast.success(`Worflow "${data.name}" created`);
+        toast.success(`Workflow "${data.name}" created`);
         queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}));
       },
       onError: (error) => {
@@ -25,6 +24,20 @@ export const useCreateWorkflow = () => {
       },
     }),
   );
+};
+
+/** Only offered when the server has the demo API, as in Docker Compose. */
+export const useExampleWorkflow = () => {
+  const queryClient = useQueryClient();
+  const trpc = useTRPC();
+  const { data: isAvailable = false } = useQuery(trpc.workflows.hasExample.queryOptions());
+  const create = useMutation(
+    trpc.workflows.createExample.mutationOptions({
+      onSuccess: () => queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({})),
+      onError: (error) => toast.error(error.message),
+    }),
+  );
+  return { isAvailable, create };
 };
 
 export const useRemoveWorkflow = () => {
@@ -54,7 +67,7 @@ export const useUpdateWorkflowName = () => {
   return useMutation(
     trpc.workflows.updateName.mutationOptions({
       onSuccess: (data) => {
-        toast.success(`Worflow "${data.name}" updated`);
+        toast.success(`Workflow "${data.name}" updated`);
         queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}));
         queryClient.invalidateQueries(trpc.workflows.getOne.queryOptions({ id: data.id }));
       },
@@ -72,7 +85,7 @@ export const useUpdateWorkflow = () => {
   return useMutation(
     trpc.workflows.update.mutationOptions({
       onSuccess: (data) => {
-        toast.success(`Worflow "${data.name}" saved`);
+        toast.success(`Workflow "${data.name}" saved`);
         queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}));
         queryClient.invalidateQueries(trpc.workflows.getOne.queryOptions({ id: data.id }));
       },
@@ -89,7 +102,7 @@ export const useExecuteWorkflow = () => {
   return useMutation(
     trpc.workflows.execute.mutationOptions({
       onSuccess: (data) => {
-        toast.success(`Worflow "${data.name}" executed`);
+        toast.success(`Workflow "${data.name}" started`);
       },
       onError: (error) => {
         toast.error(`Failed to execute workflow: ${error.message}`);

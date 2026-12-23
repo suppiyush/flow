@@ -24,7 +24,7 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export function LoginForm() {
+export function LoginForm({ github, google }: { github: boolean; google: boolean }) {
   const router = useRouter();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -95,28 +95,34 @@ export function LoginForm() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
               <div className="grid gap-6">
-                <div className="flex flex-col gap-4">
-                  <Button
-                    onClick={signInGithub}
-                    variant="outline"
-                    className="w-full"
-                    type="button"
-                    disabled={isPending}
-                  >
-                    <Image src="/logos/github.svg" alt="GitHub" width={20} height={20} />
-                    Continue with GitHub
-                  </Button>
-                  <Button
-                    onClick={signInGoogle}
-                    variant="outline"
-                    className="w-full"
-                    type="button"
-                    disabled={isPending}
-                  >
-                    <Image src="/logos/google.svg" alt="Google" width={20} height={20} />
-                    Continue with Google
-                  </Button>
-                </div>
+                {(github || google) && (
+                  <div className="flex flex-col gap-4">
+                    {github && (
+                      <Button
+                        onClick={signInGithub}
+                        variant="outline"
+                        className="w-full"
+                        type="button"
+                        disabled={isPending}
+                      >
+                        <Image src="/logos/github.svg" alt="GitHub" width={20} height={20} />
+                        Continue with GitHub
+                      </Button>
+                    )}
+                    {google && (
+                      <Button
+                        onClick={signInGoogle}
+                        variant="outline"
+                        className="w-full"
+                        type="button"
+                        disabled={isPending}
+                      >
+                        <Image src="/logos/google.svg" alt="Google" width={20} height={20} />
+                        Continue with Google
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <div className="grid gap-6">
                   <FormField
                     control={form.control}

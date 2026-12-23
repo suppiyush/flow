@@ -1,6 +1,8 @@
 "use client";
 
+import { type Execution, ExecutionStatus } from "@prisma/client";
 import { formatDistanceToNow } from "date-fns";
+import { CheckCircle2Icon, ClockIcon, Loader2Icon, XCircleIcon } from "lucide-react";
 import {
   EmptyView,
   EntityContainer,
@@ -11,10 +13,8 @@ import {
   ErrorView,
   LoadingView,
 } from "@/components/entity-components";
-import { useSuspenseExecutions } from "../hooks/use-executions";
 import { useExecutionParams } from "../hooks/use-execution-params";
-import { CheckCircle2Icon, ClockIcon, Loader2Icon, XCircleIcon } from "lucide-react";
-import { Execution, ExecutionStatus } from "@prisma/client";
+import { useSuspenseExecutions } from "../hooks/use-executions";
 
 export const ExecutionsList = () => {
   const { data: executions } = useSuspenseExecutions();
@@ -87,7 +87,7 @@ const formatStatus = (status: ExecutionStatus) => {
 export const ExecutionItem = ({
   data,
 }: {
-  data: Execution & {
+  data: Pick<Execution, "id" | "status" | "createdAt" | "startedAt" | "completedAt"> & {
     workflow: {
       id: string;
       name: string;
@@ -95,12 +95,12 @@ export const ExecutionItem = ({
   };
 }) => {
   const duration = data.completedAt
-    ? Math.round((new Date(data.completedAt).getTime() - new Date(data.startedAt).getTime()) / 1000)
+    ? Math.round((new Date(data.completedAt).getTime() - new Date(data.startedAt ?? data.createdAt).getTime()) / 1000)
     : null;
 
   const subtitle = (
     <>
-      {data.workflow.name} &bull; Started {formatDistanceToNow(data.startedAt, { addSuffix: true })}
+      {data.workflow.name} &bull; Started {formatDistanceToNow(data.startedAt ?? data.createdAt, { addSuffix: true })}
       {duration !== null && <> &bull; Took {duration}s </>}
     </>
   );

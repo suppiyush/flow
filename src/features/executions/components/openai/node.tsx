@@ -1,16 +1,16 @@
 "use client";
 
-import { useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
-import { BaseExecutionNode } from "../base-execution-node";
-import { OpenAiDialog, OpenAiFormValues } from "./dialog";
+import { DEFAULT_MODELS } from "@/engine/node-config";
 import { useNodeStatus } from "../../hooks/use-node-status";
-import { fetchOpenAiRealtimeToken } from "./actions";
-import { OPENAI_CHANNEL_NAME } from "@/inngest/channels/openai";
+import { AiDialog, type AiFormValues } from "../ai-dialog";
+import { BaseExecutionNode } from "../base-execution-node";
 
 type OpenAiNodeData = {
   variableName?: string;
   credentialId?: string;
+  model?: string;
   systemPrompt?: string;
   userPrompt?: string;
 };
@@ -21,16 +21,11 @@ export const OpenAiNode = memo((props: NodeProps<OpenAiNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { setNodes } = useReactFlow();
 
-  const nodeStatus = useNodeStatus({
-    nodeId: props.id,
-    channel: OPENAI_CHANNEL_NAME,
-    topic: "status",
-    refreshToken: fetchOpenAiRealtimeToken,
-  });
+  const nodeStatus = useNodeStatus(props.id);
 
   const handleOpenSettings = () => setDialogOpen(true);
 
-  const handleSubmit = (values: OpenAiFormValues) => {
+  const handleSubmit = (values: AiFormValues) => {
     setNodes((nodes) =>
       nodes.map((node) => {
         if (node.id === props.id) {
@@ -48,11 +43,19 @@ export const OpenAiNode = memo((props: NodeProps<OpenAiNodeType>) => {
   };
 
   const nodeData = props.data;
-  const description = nodeData?.userPrompt ? `gpt-4.1: ${nodeData.userPrompt.slice(0, 50)}...` : "Not configured";
+  const description = nodeData?.userPrompt
+    ? `${nodeData.model || DEFAULT_MODELS.OPENAI}: ${nodeData.userPrompt.slice(0, 50)}...`
+    : "Not configured";
 
   return (
     <>
-      <OpenAiDialog open={dialogOpen} onOpenChange={setDialogOpen} onSubmit={handleSubmit} defaultValues={nodeData} />
+      <AiDialog
+        provider="OPENAI"
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onSubmit={handleSubmit}
+        defaultValues={nodeData}
+      />
       <BaseExecutionNode
         {...props}
         id={props.id}

@@ -1,8 +1,10 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useAtomValue } from "jotai";
 import { SaveIcon } from "lucide-react";
+import Link from "next/link";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -10,38 +12,21 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import React, { useEffect, useState, useRef } from "react";
-import Link from "next/link";
-import {
-  useSuspenseWorkflow,
-  useUpdateWorkflow,
-  useUpdateWorkflowName,
-} from "@/features/workflows/hooks/use-workflows";
-import { useAtomValue } from "jotai";
-import { editorAtom } from "../store/atoms";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useSuspenseWorkflow, useUpdateWorkflowName } from "@/features/workflows/hooks/use-workflows";
+import { useSaveWorkflow } from "../hooks/use-save-workflow";
+import { hasUnsavedChangesAtom } from "../store/atoms";
 
 export const EditorSaveButton = ({ workflowId }: { workflowId: string }) => {
-  const editor = useAtomValue(editorAtom);
-  const saveWorkflow = useUpdateWorkflow();
-
-  const handleSave = () => {
-    if (!editor) return;
-
-    const nodes = editor.getNodes();
-    const edges = editor.getEdges();
-
-    saveWorkflow.mutate({
-      id: workflowId,
-      nodes,
-      edges,
-    });
-  };
+  const { save, isPending } = useSaveWorkflow(workflowId);
+  const hasUnsavedChanges = useAtomValue(hasUnsavedChangesAtom);
 
   return (
-    <div className="ml-auto">
-      {" "}
-      <Button size="sm" onClick={handleSave} disabled={saveWorkflow.isPending}>
+    <div className="ml-auto flex items-center gap-3">
+      {hasUnsavedChanges && <span className="text-xs text-amber-700 dark:text-amber-400">Unsaved changes</span>}
+      <Button size="sm" onClick={save} disabled={isPending || !hasUnsavedChanges}>
         <SaveIcon className="size-4" />
         Save
       </Button>
@@ -72,7 +57,7 @@ export const EditorNameInput = ({ workflowId }: { workflowId: string }) => {
   }, [isEditing]);
 
   const handleSave = async () => {
-    if (name == workflow.name) {
+    if (name === workflow.name) {
       setIsEditing(false);
       return;
     }
@@ -92,7 +77,7 @@ export const EditorNameInput = ({ workflowId }: { workflowId: string }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       handleSave();
-    } else if (e.key === "Esc") {
+    } else if (e.key === "Escape") {
       setName(workflow.name);
       setIsEditing(false);
     }

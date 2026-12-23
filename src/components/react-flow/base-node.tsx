@@ -1,7 +1,7 @@
-import { cn } from "@/lib/utils";
-import { forwardRef, type HTMLAttributes } from "react";
-import { NodeStatus } from "./node-status-indicator";
 import { CheckCircle2Icon, Loader2Icon, XCircleIcon } from "lucide-react";
+import { forwardRef, type HTMLAttributes } from "react";
+import { cn } from "@/lib/utils";
+import type { NodeStatus } from "./node-status-indicator";
 
 interface BaseNodeProps extends HTMLAttributes<HTMLDivElement> {
   status?: NodeStatus;
@@ -14,6 +14,7 @@ export const BaseNode = forwardRef<HTMLDivElement, BaseNodeProps>(({ className, 
       "relative rounded-sm border border-muted-foreground bg-card text-card-foreground hover:bg-accent",
       className,
     )}
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: React Flow nodes are selected with the keyboard
     tabIndex={0}
     {...props}
   >

@@ -1,12 +1,10 @@
 "use client";
 
-import { useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
-import { BaseExecutionNode } from "../base-execution-node";
-import { DiscordDialog, DiscordFormValues } from "./dialog";
 import { useNodeStatus } from "../../hooks/use-node-status";
-import { fetchDiscordRealtimeToken } from "./actions";
-import { DISCORD_CHANNEL_NAME } from "@/inngest/channels/discord";
+import { BaseExecutionNode } from "../base-execution-node";
+import { DiscordDialog, type DiscordFormValues } from "./dialog";
 
 type DiscordNodeData = {
   variableName?: string;
@@ -21,12 +19,7 @@ export const DiscordNode = memo((props: NodeProps<DiscordNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { setNodes } = useReactFlow();
 
-  const nodeStatus = useNodeStatus({
-    nodeId: props.id,
-    channel: DISCORD_CHANNEL_NAME,
-    topic: "status",
-    refreshToken: fetchDiscordRealtimeToken,
-  });
+  const nodeStatus = useNodeStatus(props.id);
 
   const handleOpenSettings = () => setDialogOpen(true);
 

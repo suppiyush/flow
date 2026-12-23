@@ -1,5 +1,9 @@
 "use client";
 
+import type { Workflow } from "@prisma/client";
+import { formatDistanceToNow } from "date-fns";
+import { WorkflowIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   EmptyView,
   EntityContainer,
@@ -11,14 +15,11 @@ import {
   ErrorView,
   LoadingView,
 } from "@/components/entity-components";
-import { useCreateWorkflow, useRemoveWorkflow, useSuspenseWorkflows } from "../hooks/use-workflows";
-import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
-import { useRouter } from "next/navigation";
-import { useWorkflowsParams } from "../hooks/use-workflow-params";
+import { Button } from "@/components/ui/button";
 import { useEntitySearch } from "@/hooks/use-entity-search";
-import type { Workflow } from "@prisma/client";
-import { WorkflowIcon } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
+import { useWorkflowsParams } from "../hooks/use-workflow-params";
+import { useCreateWorkflow, useExampleWorkflow, useRemoveWorkflow, useSuspenseWorkflows } from "../hooks/use-workflows";
 
 export const WorkflowsSearch = () => {
   const [params, setParams] = useWorkflowsParams();
@@ -49,6 +50,7 @@ export const WorkflowsList = () => {
 
 export const WorkflowsHeader = ({ disabled }: { disabled?: boolean }) => {
   const createWorflow = useCreateWorkflow();
+  const example = useExampleWorkflow();
   const { handleError, modal } = useUpgradeModal();
   const router = useRouter();
 
@@ -73,7 +75,18 @@ export const WorkflowsHeader = ({ disabled }: { disabled?: boolean }) => {
         newButtonLabel="New Workflow"
         disabled={disabled}
         isCreating={createWorflow.isPending}
-      ></EntityHeader>
+      />
+      {example.isAvailable && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          disabled={example.create.isPending}
+          onClick={() => example.create.mutate(undefined, { onSuccess: ({ id }) => router.push(`/workflows/${id}`) })}
+        >
+          Create example workflow
+        </Button>
+      )}
     </>
   );
 };

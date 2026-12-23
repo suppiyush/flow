@@ -1,5 +1,10 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import z from "zod";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -11,11 +16,7 @@ import {
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import z from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
+import { slackConfig } from "@/engine/node-config";
 
 const formSchema = z.object({
   variableName: z
@@ -26,7 +27,7 @@ const formSchema = z.object({
         "Variable name must start with a letter or underscore and contain only letters, numbers, and underscores",
     }),
   content: z.string().min(1, "Messsage content is required").max(2000, "Message cannot exceed 2000 characters"),
-  webhookUrl: z.string().min(1, "Webhook URl is required"),
+  webhookUrl: slackConfig.shape.webhookUrl,
 });
 
 export type SlackFormValues = z.infer<typeof formSchema>;

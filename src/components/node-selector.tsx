@@ -1,12 +1,13 @@
 "use client";
 
 import { createId } from "@paralleldrive/cuid2";
+import { NodeType } from "@prisma/client";
 import { useReactFlow } from "@xyflow/react";
-import { GlobeIcon, MousePointerIcon } from "lucide-react";
+import { GitBranchIcon, GlobeIcon, MousePointerIcon } from "lucide-react";
+import Image from "next/image";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { NodeType } from "@prisma/client";
 import { Separator } from "./ui/separator";
 
 export type NodeTypeOption = {
@@ -38,6 +39,12 @@ const triggerNodes: NodeTypeOption[] = [
 ];
 
 const executionNodes: NodeTypeOption[] = [
+  {
+    type: NodeType.CONDITION,
+    label: "Condition",
+    description: "Continue down one of two branches",
+    icon: GitBranchIcon,
+  },
   {
     type: NodeType.HTTP_REQUEST,
     label: "HTTP Request",
@@ -139,14 +146,15 @@ export function NodeSelector({ open, onOpenChange, children }: NodeSelectorProps
           {triggerNodes.map((nodeType) => {
             const Icon = nodeType.icon;
             return (
-              <div
+              <button
+                type="button"
                 key={nodeType.type}
                 className="w-full justify-start h-auto py-5 px-4 rounded-none cursor-pointer border-l-2 border-transparent hover:border-l-primary"
                 onClick={() => handleNodeSelect(nodeType)}
               >
                 <div className="flex items-center gap-6 w-full overflow-hidden">
                   {typeof Icon === "string" ? (
-                    <img src={Icon} alt={nodeType.label} className="size-5 object-contain rounded-sm" />
+                    <Image src={Icon} alt="" width={20} height={20} className="size-5 object-contain rounded-sm" />
                   ) : (
                     <Icon className="size-5" />
                   )}
@@ -155,7 +163,7 @@ export function NodeSelector({ open, onOpenChange, children }: NodeSelectorProps
                     <span className="text-xs text-muted-foreground">{nodeType.description}</span>
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -166,14 +174,15 @@ export function NodeSelector({ open, onOpenChange, children }: NodeSelectorProps
           {executionNodes.map((nodeType) => {
             const Icon = nodeType.icon;
             return (
-              <div
+              <button
+                type="button"
                 key={nodeType.type}
                 className="w-full justify-start h-auto py-5 px-4 rounded-none cursor-pointer border-l-2 border-transparent hover:border-l-primary"
                 onClick={() => handleNodeSelect(nodeType)}
               >
                 <div className="flex items-center gap-6 w-full overflow-hidden">
                   {typeof Icon === "string" ? (
-                    <img src={Icon} alt={nodeType.label} className="size-5 object-contain rounded-sm" />
+                    <Image src={Icon} alt="" width={20} height={20} className="size-5 object-contain rounded-sm" />
                   ) : (
                     <Icon className="size-5" />
                   )}
@@ -182,7 +191,7 @@ export function NodeSelector({ open, onOpenChange, children }: NodeSelectorProps
                     <span className="text-xs text-muted-foreground">{nodeType.description}</span>
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

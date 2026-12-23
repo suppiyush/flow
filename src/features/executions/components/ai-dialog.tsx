@@ -1,5 +1,12 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { CredentialType } from "@prisma/client";
+import Image from "next/image";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import z from "zod";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,16 +17,16 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import z from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { useCredentialsByType } from "@/features/credentials/hooks/use-credentials";
-import { CredentialType } from "@prisma/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import Image from "next/image";
+import { Textarea } from "@/components/ui/textarea";
+import { DEFAULT_MODELS } from "@/engine/node-config";
+import { useCredentialsByType } from "@/features/credentials/hooks/use-credentials";
+
+const PROVIDERS = {
+  OPENAI: { label: "OpenAI", logo: "/logos/openai.svg", example: "myOpenAi" },
+  ANTHROPIC: { label: "Anthropic", logo: "/logos/anthropic.svg", example: "myAnthropic" },
+  GEMINI: { label: "Gemini", logo: "/logos/gemini.svg", example: "myGemini" },
+} as const;
 
 const formSchema = z.object({
   variableName: z
@@ -30,27 +37,31 @@ const formSchema = z.object({
         "Variable name must start with a letter or underscore and contain only letters, numbers, and underscores",
     }),
   credentialId: z.string().min(1, "Credential is required"),
+  model: z.string().trim().optional(),
   systemPrompt: z.string().optional(),
   userPrompt: z.string().min(1, "User prompt is required"),
 });
 
-export type AnthropicFormValues = z.infer<typeof formSchema>;
+export type AiFormValues = z.infer<typeof formSchema>;
 
 interface Props {
+  provider: CredentialType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: z.infer<typeof formSchema>) => void;
-  defaultValues?: Partial<AnthropicFormValues>;
+  defaultValues?: Partial<AiFormValues>;
 }
 
-export const AnthropicDialog = ({ open, onOpenChange, onSubmit, defaultValues = {} }: Props) => {
-  const { data: credentials, isLoading: isLoadingCredentials } = useCredentialsByType(CredentialType.ANTHROPIC);
+export const AiDialog = ({ provider, open, onOpenChange, onSubmit, defaultValues = {} }: Props) => {
+  const { label, logo, example } = PROVIDERS[provider];
+  const { data: credentials, isLoading: isLoadingCredentials } = useCredentialsByType(provider);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       variableName: defaultValues.variableName || "",
       credentialId: defaultValues.credentialId || "",
+      model: defaultValues.model || "",
       systemPrompt: defaultValues.systemPrompt || "",
       userPrompt: defaultValues.userPrompt || "",
     },
@@ -61,13 +72,14 @@ export const AnthropicDialog = ({ open, onOpenChange, onSubmit, defaultValues = 
       form.reset({
         variableName: defaultValues.variableName || "",
         credentialId: defaultValues.credentialId || "",
+        model: defaultValues.model || "",
         systemPrompt: defaultValues.systemPrompt || "",
         userPrompt: defaultValues.userPrompt || "",
       });
     }
   }, [open, defaultValues, form]);
 
-  const watchVariableName = form.watch("variableName") || "myAnthropic";
+  const watchVariableName = form.watch("variableName") || example;
 
   const handleSubmit = (values: z.infer<typeof formSchema>) => {
     onSubmit(values);
@@ -78,7 +90,7 @@ export const AnthropicDialog = ({ open, onOpenChange, onSubmit, defaultValues = 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Anthropic Configuration</DialogTitle>
+          <DialogTitle>{label} Configuration</DialogTitle>
           <DialogDescription>Configure the AI model and prompts for this node.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -90,7 +102,7 @@ export const AnthropicDialog = ({ open, onOpenChange, onSubmit, defaultValues = 
                 <FormItem>
                   <FormLabel>Variable Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="myAnthropic" {...field} />
+                    <Input placeholder={example} {...field} />
                   </FormControl>
                   <FormDescription>
                     Use this name to reference the result in other nodes: {`{{${watchVariableName}.text}}`}
@@ -104,7 +116,7 @@ export const AnthropicDialog = ({ open, onOpenChange, onSubmit, defaultValues = 
               name="credentialId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Anthropic Credential</FormLabel>
+                  <FormLabel>{label} Credential</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
@@ -119,13 +131,29 @@ export const AnthropicDialog = ({ open, onOpenChange, onSubmit, defaultValues = 
                       {credentials?.map((credential) => (
                         <SelectItem key={credential.id} value={credential.id}>
                           <div className="flex items-center gap-2">
-                            <Image src="/logos/anthropic.svg" alt="Anthropic" width={16} height={16} />
+                            <Image src={logo} alt={label} width={16} height={16} />
                             {credential.name}
                           </div>
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  {!isLoadingCredentials && !credentials?.length && (
+                    <FormDescription>Add an {label} API key under Credentials first.</FormDescription>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="model"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Model (Optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder={DEFAULT_MODELS[provider]} {...field} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

@@ -1,9 +1,9 @@
-import { type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type NodeStatus = "loading" | "success" | "error" | "initial";
+export type NodeStatus = "loading" | "success" | "error" | "skipped" | "initial";
 
 export type NodeStatusVariant = "overlay" | "border";
 
@@ -88,6 +88,8 @@ export const NodeStatusIndicator = ({ status, variant = "border", children, clas
       return <StatusBorder className={cn("border-green-700/50", className)}>{children}</StatusBorder>;
     case "error":
       return <StatusBorder className={cn("border-red-700/50", className)}>{children}</StatusBorder>;
+    case "skipped":
+      return <div className="opacity-40">{children}</div>;
     default:
       return <>{children}</>;
   }

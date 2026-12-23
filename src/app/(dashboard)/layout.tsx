@@ -1,10 +1,11 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { isBillingEnabled } from "@/lib/polar";
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar billing={isBillingEnabled} />
       <SidebarInset className="bg-accent/20">{children}</SidebarInset>
     </SidebarProvider>
   );

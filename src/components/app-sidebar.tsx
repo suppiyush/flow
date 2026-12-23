@@ -15,8 +15,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { authClient } from "@/lib/auth-client";
 import { useHasActiveSubscription } from "@/features/subscriptions/hooks/use-subscription";
+import { authClient } from "@/lib/auth-client";
 
 const menuItems = [
   {
@@ -41,10 +41,10 @@ const menuItems = [
   },
 ];
 
-export const AppSidebar = () => {
+export const AppSidebar = ({ billing }: { billing: boolean }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasActiveSubscription, isLoading } = useHasActiveSubscription();
+  const { hasActiveSubscription, isLoading } = useHasActiveSubscription(billing);
 
   return (
     <Sidebar collapsible="icon">
@@ -84,7 +84,7 @@ export const AppSidebar = () => {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-          {!hasActiveSubscription && !isLoading && (
+          {billing && !hasActiveSubscription && !isLoading && (
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Upgade to Pro"
@@ -96,16 +96,18 @@ export const AppSidebar = () => {
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Billing Portal"
-              className="gap-x-4 h-10 px-4"
-              onClick={() => authClient.customer.portal()}
-            >
-              <CreditCardIcon className="h-4 w-4" />
-              <span>Billing Portal</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {billing && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Billing Portal"
+                className="gap-x-4 h-10 px-4"
+                onClick={() => authClient.customer.portal()}
+              >
+                <CreditCardIcon className="h-4 w-4" />
+                <span>Billing Portal</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip="Sign out"
