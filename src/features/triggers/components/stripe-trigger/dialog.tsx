@@ -1,28 +1,29 @@
 "use client";
 
+import { CopyIcon } from "lucide-react";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CopyIcon } from "lucide-react";
-import { useParams } from "next/navigation";
-import { toast } from "sonner";
+import { useStripeTrigger } from "../../hooks/use-webhook-trigger";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  nodeId: string;
 }
 
-export const StripeTriggerDialog = ({ open, onOpenChange }: Props) => {
-  const params = useParams();
-  const workflowId = params.workflowId as string;
-
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const webhookUrl = `${baseUrl}/api/webhooks/stripe?workflowId=${workflowId}`;
+export const StripeTriggerDialog = ({ open, onOpenChange, nodeId }: Props) => {
+  const { workflowId } = useParams<{ workflowId: string }>();
+  const { url, prepare, configure } = useStripeTrigger({ workflowId, nodeId }, open);
+  const [secret, setSecret] = useState("");
 
   const copyToClipboard = async () => {
     try {
-      await navigator.clipboard.writeText(webhookUrl);
+      await navigator.clipboard.writeText(url ?? "");
       toast.success("Webhook URL copied to clipboard");
     } catch {
       toast.error("Failed to copy URL");
@@ -31,35 +32,54 @@ export const StripeTriggerDialog = ({ open, onOpenChange }: Props) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Stripe Trigger Configuration</DialogTitle>
           <DialogDescription>
-            Configure this webhook URL in your Stripe Dashboard to trigger this workflow on payment events.
+            Stripe signs each event. Flow only accepts events signed with the secret you save here.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="webhook-url">Webhook URL</Label>
-            <div className="flex gap-2">
-              <Input id="webhook-url" value={webhookUrl} readOnly className="font-mono text-sm" />
-              <Button type="button" size="icon" variant="outline" onClick={copyToClipboard}>
-                <CopyIcon className="size-4" />
+            <Label htmlFor="webhook-url">1. Add this endpoint in Stripe, under Developers → Webhooks</Label>
+            {url ? (
+              <div className="flex gap-2">
+                <Input id="webhook-url" value={url} readOnly className="font-mono text-sm" />
+                <Button type="button" size="icon" variant="outline" onClick={copyToClipboard} aria-label="Copy URL">
+                  <CopyIcon className="size-4" />
+                </Button>
+              </div>
+            ) : (
+              <Button type="button" onClick={() => prepare.mutate({ workflowId, nodeId })} disabled={prepare.isPending}>
+                Create webhook URL
               </Button>
-            </div>
+            )}
+            <p className="text-xs text-muted-foreground">Save the workflow before creating the URL.</p>
           </div>
 
-          <div className="rounded-lg bg-muted p-4 space-y-2">
-            <h4 className="font-medium text-sm">Setup instructions:</h4>
-            <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-              <li>Open your Stripe Dashboard</li>
-              <li>Go to Developers → Webhooks</li>
-              <li>Click "Add endpoint"</li>
-              <li>Paste the webhook URL above</li>
-              <li>Select events to listen for (e.g., payment_intent.succeeded)</li>
-              <li>Save and copy the signing secret</li>
-            </ol>
-          </div>
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              configure.mutate({ workflowId, nodeId, secret }, { onSuccess: () => setSecret("") });
+            }}
+          >
+            <Label htmlFor="signing-secret">2. Paste the signing secret Stripe shows you</Label>
+            <div className="flex gap-2">
+              <Input
+                id="signing-secret"
+                type="password"
+                autoComplete="off"
+                placeholder="whsec_..."
+                value={secret}
+                onChange={(event) => setSecret(event.target.value)}
+              />
+              <Button type="submit" disabled={!url || !secret || configure.isPending}>
+                Save secret
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Stored encrypted and never shown again.</p>
+          </form>
 
           <div className="rounded-lg bg-muted p-4 space-y-2">
             <h4 className="font-medium text-sm">Available Variables</h4>
