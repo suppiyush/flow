@@ -1,92 +1,27 @@
-import { NonRetriableError } from "inngest";
+import { errorForStatus, NodeError } from "@/engine/errors";
+import { discordConfig } from "@/engine/node-config";
+import { outboundRequest } from "@/engine/outbound";
+import { renderTemplate } from "@/engine/template";
+import { parseConfig } from "@/features/executions/lib/parse-config";
 import type { NodeExecutor } from "@/features/executions/types";
-import { discordChannel } from "@/inngest/channels/discord";
-import { decode } from "html-entities";
-import ky from "ky";
 
-type DiscordData = {
-  variableName?: string;
-  webhookUrl?: string;
-  content?: string;
-  username?: string;
-};
+const MAX_LENGTH = 2000;
 
-export const discordExecutor: NodeExecutor<DiscordData> = async ({ data, nodeId, context, step, publish }) => {
-  await publish(
-    discordChannel().status({
-      nodeId,
-      status: "loading",
-    }),
-  );
+export const discordExecutor: NodeExecutor = async ({ data, context }) => {
+  const config = parseConfig(discordConfig, data);
+  const content = renderTemplate(config.content, context).slice(0, MAX_LENGTH);
+  if (!content.trim()) throw new NodeError("The message is empty after filling in the template");
+  const username = config.username ? renderTemplate(config.username, context) : undefined;
 
-  if (!data.content) {
-    await publish(
-      discordChannel().status({
-        nodeId,
-        status: "error",
-      }),
-    );
-    throw new NonRetriableError("Discord node: Message is missing");
-  }
+  const response = await outboundRequest({
+    url: config.webhookUrl,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ content, username }),
+    maxRedirects: 0,
+  });
+  if (response.status < 200 || response.status > 299)
+    throw errorForStatus("Discord", response.status, response.headers["retry-after"]);
 
-  const Handlebars = (await import("handlebars")).default;
-
-  const rawContent = Handlebars.compile(data.content)(context);
-  const content = decode(rawContent);
-  const username = data.username ? decode(Handlebars.compile(data.username)(context)) : undefined;
-
-  try {
-    const result = await step.run("discord-webhook", async () => {
-      if (!data.webhookUrl) {
-        await publish(
-          discordChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
-        throw new NonRetriableError("Discord node: Webhook URL is required");
-      }
-
-      await ky.post(data.webhookUrl!, {
-        json: {
-          content: content.slice(0, 2000),
-          username,
-        },
-      });
-
-      if (!data.variableName) {
-        await publish(
-          discordChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
-        throw new NonRetriableError("Discord node: Variable name is missing");
-      }
-
-      return {
-        ...context,
-        [data.variableName]: {
-          messageContent: content.slice(0, 2000),
-        },
-      };
-    });
-
-    await publish(
-      discordChannel().status({
-        nodeId,
-        status: "success",
-      }),
-    );
-
-    return result;
-  } catch (error) {
-    await publish(
-      discordChannel().status({
-        nodeId,
-        status: "error",
-      }),
-    );
-    throw error;
-  }
+  return { output: { messageContent: content } };
 };

@@ -83,8 +83,7 @@ model Credential {
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  node       Node[]
-
+  @@index([userId, type])
 }
 
 model Workflow {
@@ -99,6 +98,8 @@ model Workflow {
 
   userId           String
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
 }
 
 enum NodeType {
@@ -112,6 +113,7 @@ enum NodeType {
   OPENAI
   DISCORD
   SLACK
+  CONDITION
 }
 
 model Node {
@@ -124,14 +126,15 @@ model Node {
   workflowId             String    
   workflow               Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
 
-  credentialId           String?
-  credential             Credential?     @relation(fields: [credentialId], references: [id])
-
   outputConnections      Connection[]    @relation("FromNode")
   inputConnections       Connection[]    @relation("ToNode")
 
+  webhookTrigger         WebhookTrigger?
+
   createdAt              DateTime        @default(now())   
   updatedAt              DateTime        @updatedAt
+
+  @@index([workflowId])
 }
 
 enum CredentialType {
@@ -159,28 +162,122 @@ model Connection {
   updatedAt  DateTime    @updatedAt
 
   @@unique([fromNodeId, toNodeId, fromOutput, toInput])
+  @@index([workflowId])
+  @@index([toNodeId])
 }
 
 enum ExecutionStatus {
+  PENDING
   RUNNING
   SUCCESS
   FAILED
 }
 
+/// One run of a workflow. A PENDING row is also the outbox entry: it stays until Inngest has the event.
 model Execution {
   id              String             @id @default(cuid())
 
   workflowId      String
   workflow        Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
 
-  status          ExecutionStatus    @default(RUNNING)
+  status          ExecutionStatus    @default(PENDING)
   error           String?            @db.Text
   errorStack      String?            @db.Text
 
-  startedAt       DateTime           @default(now())
-  completedAt     DateTime?    
+  createdAt       DateTime           @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
 
-  inngestEventId  String             @unique
+  /// The graph as it was when the run was created. Later edits don't change it.
+  graph           Json?
+  triggerNodeId   String?
+  /// What the trigger received, such as the Stripe event
+  input           Json?
+
+  /// Set once Inngest accepted the event
+  dispatchedAt    DateTime?
+  /// The Inngest run that owns this execution. A second run for the same row stops at once.
+  inngestRunId    String?
+  inngestEventId  String?            @unique
+
+  /// Unique, so a failed run can be resumed once. The new run can be resumed in turn.
+  resumedFromId   String?            @unique
+  resumedFrom     Execution?         @relation("Resume", fields: [resumedFromId], references: [id], onDelete: SetNull)
+  resumedBy       Execution?         @relation("Resume")
+  /// The first run in a chain of resumed runs. Idempotency keys are built from it.
+  rootId          String?
 
   output          Json?
+
+  nodeRuns        NodeRun[]
+  delivery        WebhookDelivery?
+
+  @@index([workflowId, createdAt])
+  @@index([status, createdAt])
+}
+
+enum NodeRunStatus {
+  RUNNING
+  RETRYING
+  SUCCESS
+  FAILED
+  SKIPPED
+  BLOCKED
+}
+
+/// What happened to one node in one run
+model NodeRun {
+  id            String         @id @default(cuid())
+
+  executionId   String
+  execution     Execution      @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  nodeId        String
+  nodeType      NodeType
+  status        NodeRunStatus
+  attempts      Int            @default(0)
+  startedAt     DateTime?
+  completedAt   DateTime?
+  output        Json?
+  /// The output a condition node chose
+  branch        String?
+  error         String?        @db.Text
+  /// True when a resumed run copied this result instead of running the node
+  reused        Boolean        @default(false)
+
+  @@unique([executionId, nodeId])
+}
+
+/// The public address and secret of a webhook trigger node
+model WebhookTrigger {
+  id          String             @id @default(cuid())
+  /// Random part of the webhook URL. Not the workflow or node ID.
+  publicId    String             @unique
+
+  nodeId      String             @unique
+  node        Node               @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  /// Encrypted signing secret
+  secret      String
+
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  deliveries  WebhookDelivery[]
+}
+
+/// One accepted webhook event. The unique key is what stops duplicates.
+model WebhookDelivery {
+  id               String          @id @default(cuid())
+
+  triggerId        String
+  trigger          WebhookTrigger  @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+  providerEventId  String
+
+  executionId      String          @unique
+  execution        Execution       @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  receivedAt       DateTime        @default(now())
+
+  @@unique([triggerId, providerEventId])
 }

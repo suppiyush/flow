@@ -1,34 +1,28 @@
-import { NodeType } from "@prisma/client";
-import { NodeExecutor } from "../types";
-import { ManualTriggerExecutor } from "@/features/triggers/components/manual-trigger/executor";
-import { httpRequestExecutor } from "../components/http-request/executor";
-import { googleFormTriggerExecutor } from "@/features/triggers/components/google-form-trigger/executor";
-import { stripeTriggerExecutor } from "@/features/triggers/components/stripe-trigger/executor";
-import { geminiExecutor } from "../components/gemini/executor";
-import { openAiExecutor } from "../components/openai/executor";
+import type { NodeType } from "@prisma/client";
 import { anthropicExecutor } from "../components/anthropic/executor";
+import { conditionExecutor } from "../components/condition/executor";
 import { discordExecutor } from "../components/discord/executor";
+import { geminiExecutor } from "../components/gemini/executor";
+import { httpRequestExecutor } from "../components/http-request/executor";
+import { openAiExecutor } from "../components/openai/executor";
 import { slackExecutor } from "../components/slack/executor";
+import type { NodeExecutor } from "../types";
 
-export const executorRegistry: Record<NodeType, NodeExecutor> = {
-  [NodeType.INITIAL]: ManualTriggerExecutor,
-  [NodeType.MANUAL_TRIGGER]: ManualTriggerExecutor,
-  [NodeType.HTTP_REQUEST]: httpRequestExecutor,
-  [NodeType.GOOGLE_FORM_TRIGGER]: googleFormTriggerExecutor,
-  [NodeType.STRIPE_TRIGGER]: stripeTriggerExecutor,
-  [NodeType.GEMINI]: geminiExecutor,
-  [NodeType.OPENAI]: openAiExecutor,
-  [NodeType.ANTHROPIC]: anthropicExecutor,
-  [NodeType.DISCORD]: discordExecutor,
-  [NodeType.SLACK]: slackExecutor,
+/** A trigger has already happened by the time the run starts, so its node has nothing left to do. */
+const triggerExecutor: NodeExecutor = async () => ({});
+
+const executorRegistry: Record<NodeType, NodeExecutor> = {
+  INITIAL: triggerExecutor,
+  MANUAL_TRIGGER: triggerExecutor,
+  GOOGLE_FORM_TRIGGER: triggerExecutor,
+  STRIPE_TRIGGER: triggerExecutor,
+  HTTP_REQUEST: httpRequestExecutor,
+  CONDITION: conditionExecutor,
+  GEMINI: geminiExecutor,
+  OPENAI: openAiExecutor,
+  ANTHROPIC: anthropicExecutor,
+  DISCORD: discordExecutor,
+  SLACK: slackExecutor,
 };
 
-export const getExecutor = (type: NodeType): NodeExecutor => {
-  const executor = executorRegistry[type];
-
-  if (!executor) {
-    throw new Error(`No executor found for node type: ${type}`);
-  }
-
-  return executor;
-};
+export const getExecutor = (type: NodeType): NodeExecutor => executorRegistry[type];

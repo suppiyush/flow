@@ -1,19 +1,20 @@
-import type { Realtime } from "@inngest/realtime";
-import type { GetStepTools, Inngest } from "inngest";
-
 export type WorkflowContext = Record<string, unknown>;
 
-export type StepTools = GetStepTools<Inngest.Any>;
-
-export interface NodeExecutorParams<TData = Record<string, unknown>> {
-  data: TData;
-  nodeId: string;
-  userId: string;
+export interface NodeExecutorParams {
+  /** The node's settings from the run's snapshot. Executors check them again before acting. */
+  data: unknown;
+  /** Trigger data plus the outputs of this node's ancestors, keyed by variable name. */
   context: WorkflowContext;
-  step: StepTools;
-  publish: Realtime.PublishFn;
+  userId: string;
+  /** Stays the same across retries and resumed runs of this node. */
+  idempotencyKey: string;
 }
 
-export type NodeExecutor<TData = Record<string, unknown>> = (
-  params: NodeExecutorParams<TData>,
-) => Promise<WorkflowContext>;
+export interface NodeResult {
+  /** Saved for later nodes under the node's variable name. */
+  output?: unknown;
+  /** The output a condition node chose. */
+  branch?: string;
+}
+
+export type NodeExecutor = (params: NodeExecutorParams) => Promise<NodeResult>;

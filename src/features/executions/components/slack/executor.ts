@@ -1,89 +1,25 @@
-import { NonRetriableError } from "inngest";
+import { errorForStatus, NodeError } from "@/engine/errors";
+import { slackConfig } from "@/engine/node-config";
+import { outboundRequest } from "@/engine/outbound";
+import { renderTemplate } from "@/engine/template";
+import { parseConfig } from "@/features/executions/lib/parse-config";
 import type { NodeExecutor } from "@/features/executions/types";
-import { slackChannel } from "@/inngest/channels/slack";
-import { decode } from "html-entities";
-import ky from "ky";
 
-type SlackData = {
-  variableName?: string;
-  webhookUrl?: string;
-  content?: string;
-};
+export const slackExecutor: NodeExecutor = async ({ data, context }) => {
+  const config = parseConfig(slackConfig, data);
+  const text = renderTemplate(config.content, context);
+  if (!text.trim()) throw new NodeError("The message is empty after filling in the template");
 
-export const slackExecutor: NodeExecutor<SlackData> = async ({ data, nodeId, context, step, publish }) => {
-  await publish(
-    slackChannel().status({
-      nodeId,
-      status: "loading",
-    }),
-  );
+  // Incoming webhooks read `text`. Workflow Builder webhooks read the variable the user named `content`.
+  const isIncomingWebhook = new URL(config.webhookUrl).pathname.startsWith("/services/");
+  const response = await outboundRequest({
+    url: config.webhookUrl,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(isIncomingWebhook ? { text } : { content: text }),
+    maxRedirects: 0,
+  });
+  if (response.status !== 200) throw errorForStatus("Slack", response.status, response.headers["retry-after"]);
 
-  if (!data.content) {
-    await publish(
-      slackChannel().status({
-        nodeId,
-        status: "error",
-      }),
-    );
-    throw new NonRetriableError("Slack node: Message is missing");
-  }
-
-  const Handlebars = (await import("handlebars")).default;
-
-  const rawContent = Handlebars.compile(data.content)(context);
-  const content = decode(rawContent);
-
-  try {
-    const result = await step.run("slack-webhook", async () => {
-      if (!data.webhookUrl) {
-        await publish(
-          slackChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
-        throw new NonRetriableError("Slack node: Webhook URL is required");
-      }
-
-      await ky.post(data.webhookUrl!, {
-        json: {
-          content: content, // Key here depends on how the user setup hook in slack
-        },
-      });
-
-      if (!data.variableName) {
-        await publish(
-          slackChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
-        throw new NonRetriableError("Slack node: Variable name is missing");
-      }
-
-      return {
-        ...context,
-        [data.variableName]: {
-          messageContent: content.slice(0, 2000),
-        },
-      };
-    });
-
-    await publish(
-      slackChannel().status({
-        nodeId,
-        status: "success",
-      }),
-    );
-
-    return result;
-  } catch (error) {
-    await publish(
-      slackChannel().status({
-        nodeId,
-        status: "error",
-      }),
-    );
-    throw error;
-  }
+  return { output: { messageContent: text } };
 };
