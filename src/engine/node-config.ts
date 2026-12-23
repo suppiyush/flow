@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { templateProblem } from "./template";
 
 /** Settings each node type needs. Shared by the server, the engine and the editor. */
 
@@ -19,11 +20,18 @@ const variableName = z
 
 const required = (label: string) => z.string(`${label} is required`).trim().min(1, `${label} is required`);
 
+/** Reports a broken template when the node is saved instead of when it runs. */
+const template = <T extends z.ZodType<string>>(schema: T) =>
+  schema.check((ctx) => {
+    const problem = templateProblem(ctx.value);
+    if (problem) ctx.issues.push({ code: "custom", message: problem, input: ctx.value });
+  });
+
 export const httpRequestConfig = z.object({
   variableName,
-  endpoint: required("URL"),
+  endpoint: template(required("URL")),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"], "Method is required"),
-  body: z.string().optional(),
+  body: template(z.string()).optional(),
 });
 
 export const DEFAULT_MODELS = {
@@ -36,8 +44,8 @@ export const aiConfig = z.object({
   variableName,
   credentialId: required("Credential"),
   model: z.string().trim().optional(),
-  systemPrompt: z.string().optional(),
-  userPrompt: required("User prompt"),
+  systemPrompt: template(z.string()).optional(),
+  userPrompt: template(required("User prompt")),
 });
 
 /** Only the providers' own webhook hosts are accepted. */
@@ -56,14 +64,14 @@ const webhookUrl = (label: string, hosts: string[], path: string) =>
 export const slackConfig = z.object({
   variableName,
   webhookUrl: webhookUrl("Slack", ["hooks.slack.com"], "/"),
-  content: required("Message"),
+  content: template(required("Message")),
 });
 
 export const discordConfig = z.object({
   variableName,
   webhookUrl: webhookUrl("Discord", ["discord.com", "discordapp.com"], "/api/webhooks/"),
-  content: required("Message"),
-  username: z.string().optional(),
+  content: template(required("Message")),
+  username: template(z.string()).optional(),
 });
 
 export const CONDITION_OPERATORS = {
@@ -79,9 +87,9 @@ export const CONDITION_OPERATORS = {
 export type ConditionOperator = keyof typeof CONDITION_OPERATORS;
 
 export const conditionConfig = z.object({
-  left: required("Value"),
+  left: template(required("Value")),
   operator: z.enum(Object.keys(CONDITION_OPERATORS) as [ConditionOperator, ...ConditionOperator[]]),
-  right: z.string().optional(),
+  right: template(z.string()).optional(),
 });
 
 const anything = z.object({});

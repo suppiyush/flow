@@ -50,6 +50,13 @@ describe("validateGraph", () => {
   });
 });
 
+it("rejects a template that cannot be parsed, both when saving and when running", () => {
+  const body = '{"n":{{a}}}';
+  const node = { ...http("a"), data: { ...http("a").data, method: "POST", body } };
+  expect(messages({ nodes: [node], edges: [] })).toContain("put a space between them");
+  expect(() => renderTemplate(body, {})).toThrow(expect.objectContaining({ name: "NodeError", retryable: false }));
+});
+
 describe("renderTemplate", () => {
   const name = 'Tom & "Jerry"\n';
 

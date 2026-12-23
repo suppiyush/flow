@@ -1,4 +1,5 @@
 import Handlebars from "handlebars";
+import { NodeError } from "./errors";
 
 /**
  * Handlebars escapes HTML by default, which corrupts URLs, JSON and prompts.
@@ -47,7 +48,23 @@ class EscapeValues extends Handlebars.Visitor {
 }
 
 export function renderTemplate(template: string, context: object, mode: TemplateMode = "text"): string {
-  const ast = engine.parse(template);
-  if (mode === "json") new EscapeValues().accept(ast);
-  return engine.compile(ast, { noEscape: true })(context);
+  try {
+    const ast = engine.parse(template);
+    if (mode === "json") new EscapeValues().accept(ast);
+    return engine.compile(ast, { noEscape: true })(context);
+  } catch (error) {
+    // Trying again cannot fix a template.
+    throw new NodeError(`Template error: ${(error as Error).message}`, { cause: error });
+  }
+}
+
+/** Returns a short explanation when the template cannot be parsed. Used when saving. */
+export function templateProblem(template: string): string | null {
+  try {
+    engine.parse(template);
+    return null;
+  } catch {
+    const hint = template.includes("}}}") ? ' If a "}" follows a variable, put a space between them.' : "";
+    return `Check the {{ }} in this template.${hint}`;
+  }
 }

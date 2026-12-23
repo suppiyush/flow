@@ -56,7 +56,7 @@ export const HttpRequestNode = memo((props: NodeProps<HttpRequestNodeType>) => {
         {...props}
         id={props.id}
         icon={GlobeIcon}
-        name="HTTP Request"
+        name={nodeData.variableName || "HTTP Request"}
         status={nodeStatus}
         description={description}
         onSettings={handleOpenSettings}

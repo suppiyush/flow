@@ -121,6 +121,30 @@ describe("running a graph", () => {
   });
 });
 
+it("runs the example workflow offered to new users", async () => {
+  const { exampleWorkflow } = await import("@/features/workflows/server/example");
+  respond = ({ path }) => ({
+    body:
+      path === "/orders/42"
+        ? '{"total":150}'
+        : path === "/customers/7"
+          ? '{"name":"Tom & \\"Jerry\\""}'
+          : '{"id":"x-1"}',
+  });
+  const user = await createUser();
+  const { nodes, edges } = exampleWorkflow(server.url);
+  const { id: workflowId } = await prisma.workflow.create({ data: { name: "example", userId: user.id } });
+  await prisma.node.createMany({ data: nodes.map((n) => ({ ...n, name: n.type, workflowId })) });
+  await prisma.connection.createMany({ data: edges.map((e) => ({ ...e, workflowId })) });
+
+  const { id } = await createExecution(prisma, { workflowId, triggerNodeId: nodes[0].id });
+  const run = await runToEnd(id);
+  expect(run?.execution).toMatchObject({ status: "SUCCESS", error: null });
+  expect(run?.statuses).toMatchObject({ review: "SUCCESS", approve: "SKIPPED", receipt: "SUCCESS" });
+  const review = server.hits.find((h) => h.path === "/reviews");
+  expect(JSON.parse(review?.body ?? "")).toEqual({ customer: 'Tom & "Jerry"', total: 150 });
+});
+
 describe("retries", () => {
   const single = () => start([["a", "HTTP_REQUEST", http_(`${server.url}/a`, "a")]], [["t", "a"]]);
 

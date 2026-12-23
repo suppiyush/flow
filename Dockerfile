@@ -11,8 +11,15 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL NEXT_PUBLIC_INNGEST_DEV=$NEXT_PUBLI
 ENV BUILD_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-# Applies database migrations, then exits.
-FROM build AS migrate
+# Applies database migrations, then exits. Installs only the Prisma CLI, in the locked version.
+FROM node:22-bookworm-slim AS migrate
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY package-lock.json /tmp/
+RUN node -e 'const p = require("/tmp/package-lock.json").packages; for (const n of ["prisma", "dotenv"]) console.log(n + "@" + p["node_modules/" + n].version)' \
+  | xargs npm install --no-audit --no-fund
+COPY prisma ./prisma
+COPY prisma.config.ts ./
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 FROM node:22-bookworm-slim AS app

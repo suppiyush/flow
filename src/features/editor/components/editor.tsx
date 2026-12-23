@@ -114,6 +114,7 @@ export const Editor = ({ workflowId }: { workflowId: string }) => {
           nodeTypes={nodeComponents}
           onInit={setEditor}
           fitView
+          fitViewOptions={{ padding: 0.25 }}
           snapGrid={[10, 10]}
           snapToGrid
           panOnScroll

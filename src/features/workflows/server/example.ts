@@ -35,7 +35,7 @@ export function exampleWorkflow(api: string) {
       http("review", 680, 20, {
         method: "POST",
         endpoint: `${api}/reviews`,
-        body: '{"customer": "{{customer.httpResponse.data.name}}", "total": {{order.httpResponse.data.total}}}',
+        body: '{"customer": "{{customer.httpResponse.data.name}}", "total": {{order.httpResponse.data.total}} }',
       }),
       http("approve", 680, 220, { method: "POST", endpoint: `${api}/approvals`, body: '{"order": 42}' }),
       http("receipt", 920, 120, {
