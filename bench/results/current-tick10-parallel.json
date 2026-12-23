@@ -1,0 +1,24 @@
+{
+  "scenario": "parallel",
+  "label": "current-tick10",
+  "commit": "ca83107",
+  "inngestTickMs": 10,
+  "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
+  "machine": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11260H @ 2.60GHz",
+    "threads": 12,
+    "memoryGB": 32,
+    "os": "win32 10.0.26300",
+    "node": "v22.14.0"
+  },
+  "startedAt": "2026-12-23T19:37:50.276Z",
+  "tookSeconds": 6,
+  "result": {
+    "reps": 7,
+    "medianMs": 677,
+    "minMs": 594,
+    "maxMs": 755,
+    "maxRequestsAtOnce": 8,
+    "samples": [594, 755, 658, 705, 677, 725, 642]
+  }
+}
