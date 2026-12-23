@@ -25,7 +25,7 @@ export const EditorSaveButton = ({ workflowId }: { workflowId: string }) => {
 
   return (
     <div className="ml-auto flex items-center gap-3">
-      {hasUnsavedChanges && <span className="text-xs text-amber-700 dark:text-amber-400">Unsaved changes</span>}
+      {hasUnsavedChanges && <span className="text-xs text-amber-700">Unsaved changes</span>}
       <Button size="sm" onClick={save} disabled={isPending || !hasUnsavedChanges}>
         <SaveIcon className="size-4" />
         Save

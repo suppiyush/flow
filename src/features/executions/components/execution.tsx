@@ -25,9 +25,9 @@ const getStatusIcon = (status: ExecutionStatus) => {
 
 const nodeStatusStyle: Record<NodeRunStatus, string> = {
   RUNNING: "text-blue-600",
-  RETRYING: "text-amber-700 dark:text-amber-400",
-  SUCCESS: "text-green-700 dark:text-green-400",
-  FAILED: "text-red-700 dark:text-red-400",
+  RETRYING: "text-amber-700",
+  SUCCESS: "text-green-700",
+  FAILED: "text-red-700",
   SKIPPED: "text-muted-foreground",
   BLOCKED: "text-muted-foreground",
 };
@@ -137,7 +137,7 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
                     {run.startedAt &&
                       `${milliseconds(run.startedAt, run.completedAt)}, ${run.attempts} ${run.attempts === 1 ? "attempt" : "attempts"}`}
                   </p>
-                  {run.error && <p className="font-mono text-xs text-red-700 dark:text-red-400">{run.error}</p>}
+                  {run.error && <p className="font-mono text-xs text-red-700">{run.error}</p>}
                   {run.output !== null && (
                     <details>
                       <summary className="cursor-pointer text-xs text-muted-foreground">Output</summary>

@@ -4,7 +4,7 @@ Flow is a workflow automation platform, like a small n8n or Zapier. You draw a g
 
 The interesting part is the engine: it runs independent nodes in parallel, follows conditional branches, retries what is worth retrying, and can resume a failed run from the node that failed.
 
-![A finished run in the editor](docs/screenshot.png)
+![A finished run in the editor](docs/screenshot.jpg)
 
 ## Quick start
 
