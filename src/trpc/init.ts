@@ -1,16 +1,12 @@
-import { auth } from "@/lib/auth";
-import { isBillingEnabled, polarClient } from "@/lib/polar";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { headers } from "next/headers";
 import { cache } from "react";
 import superjson from "superjson";
+import { auth } from "@/lib/auth";
+import { isBillingEnabled, polarClient } from "@/lib/polar";
 
-export const createTRPCContext = cache(async () => {
-  /**
-   * @see: https://trpc.io/docs/server/context
-   */
-  return { userId: "user_123" };
-});
+/** The session is read in `protectedProcedure`, so the base context is empty. */
+export const createTRPCContext = cache(async () => ({}));
 // Avoid exporting the entire t-object
 // since it's not very descriptive.
 // For instance, the use of a t variable

@@ -1,9 +1,12 @@
+import { CredentialType } from "@prisma/client";
+import z from "zod";
 import { PAGINATION } from "@/config/constants";
 import { prisma } from "@/lib/db";
 import { encrypt } from "@/lib/encryption";
 import { createTRPCRouter, premiumProcedure, protectedProcedure } from "@/trpc/init";
-import { CredentialType } from "@prisma/client";
-import z from "zod";
+
+/** The key itself never leaves the server, not even encrypted. */
+const publicFields = { id: true, name: true, type: true, createdAt: true, updatedAt: true } as const;
 
 export const credentialsRouter = createTRPCRouter({
   create: premiumProcedure
@@ -24,6 +27,7 @@ export const credentialsRouter = createTRPCRouter({
           type,
           value: encrypt(value),
         },
+        select: publicFields,
       });
     }),
 
@@ -33,6 +37,7 @@ export const credentialsRouter = createTRPCRouter({
         id: input.id,
         userId: ctx.auth.user.id,
       },
+      select: publicFields,
     });
   }),
 
@@ -42,7 +47,8 @@ export const credentialsRouter = createTRPCRouter({
         id: z.string(),
         name: z.string().min(1, "Name is required"),
         type: z.enum(CredentialType),
-        value: z.string().min(1, "Value is required"),
+        /** Leave empty to keep the stored key. */
+        value: z.string().optional(),
       }),
     )
     .mutation(({ ctx, input }) => {
@@ -56,14 +62,16 @@ export const credentialsRouter = createTRPCRouter({
         data: {
           name,
           type,
-          value: encrypt(value),
+          ...(value ? { value: encrypt(value) } : {}),
         },
+        select: publicFields,
       });
     }),
 
   getOne: protectedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) => {
     return prisma.credential.findUniqueOrThrow({
       where: { id: input.id, userId: ctx.auth.user.id },
+      select: publicFields,
     });
   }),
 
@@ -96,6 +104,7 @@ export const credentialsRouter = createTRPCRouter({
           orderBy: {
             updatedAt: "desc",
           },
+          select: publicFields,
         }),
         prisma.credential.count({
           where: {
@@ -136,6 +145,7 @@ export const credentialsRouter = createTRPCRouter({
         orderBy: {
           updatedAt: "desc",
         },
+        select: publicFields,
       });
 
       return credentials;

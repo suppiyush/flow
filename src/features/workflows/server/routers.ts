@@ -1,26 +1,35 @@
-import { PAGINATION } from "@/config/constants";
-import { prisma } from "@/lib/db";
-import { createTRPCRouter, premiumProcedure, protectedProcedure } from "@/trpc/init";
-import { NodeType } from "@prisma/client";
+import { NodeType, type Prisma } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
+import type { Edge, Node } from "@xyflow/react";
 import { generateSlug } from "random-word-slugs";
 import z from "zod";
-import type { Node, Edge } from "@xyflow/react";
-import { inngest } from "@/inngest/client";
-import { sendWorkflowExecution } from "@/inngest/utils";
+import { PAGINATION } from "@/config/constants";
+import { createExecution, dispatchExecution } from "@/engine/executions";
+import { DEFAULT_OUTPUT } from "@/engine/node-config";
+import { validateGraph } from "@/engine/validate";
+import { prisma } from "@/lib/db";
+import { createTRPCRouter, premiumProcedure, protectedProcedure } from "@/trpc/init";
+import { exampleWorkflow } from "./example";
 
 export const workflowsRouter = createTRPCRouter({
-  execute: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ input, ctx }) => {
-    const workflow = await prisma.workflow.findUniqueOrThrow({
-      where: {
-        id: input.id,
-        userId: ctx.auth.user.id,
-      },
-    });
+  execute: protectedProcedure
+    .input(z.object({ id: z.string(), triggerNodeId: z.string().optional() }))
+    .mutation(async ({ input, ctx }) => {
+      const workflow = await prisma.workflow.findUniqueOrThrow({
+        where: { id: input.id, userId: ctx.auth.user.id },
+        include: { nodes: { where: { type: NodeType.MANUAL_TRIGGER }, orderBy: { id: "asc" } } },
+      });
+      const trigger = input.triggerNodeId
+        ? workflow.nodes.find((n) => n.id === input.triggerNodeId)
+        : workflow.nodes[0];
+      if (!trigger)
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Add a manual trigger and save the workflow first" });
 
-    await sendWorkflowExecution({ workflowId: input.id });
-
-    return workflow;
-  }),
+      const execution = await createExecution(prisma, { workflowId: workflow.id, triggerNodeId: trigger.id });
+      if (execution.status === "FAILED") throw new TRPCError({ code: "BAD_REQUEST", message: execution.error ?? "" });
+      await dispatchExecution(execution.id);
+      return { id: workflow.id, name: workflow.name, executionId: execution.id };
+    }),
 
   create: premiumProcedure.mutation(({ ctx }) => {
     return prisma.workflow.create({
@@ -35,6 +44,23 @@ export const workflowsRouter = createTRPCRouter({
           },
         },
       },
+    });
+  }),
+
+  /** Whether this server has the demo API the example needs. */
+  hasExample: protectedProcedure.query(() => Boolean(process.env.DEMO_API_URL)),
+
+  createExample: premiumProcedure.mutation(async ({ ctx }) => {
+    if (!process.env.DEMO_API_URL)
+      throw new TRPCError({ code: "BAD_REQUEST", message: "The demo API is not configured on this server" });
+    const { nodes, edges } = exampleWorkflow(process.env.DEMO_API_URL);
+    return prisma.$transaction(async (tx) => {
+      const workflow = await tx.workflow.create({ data: { name: "example-order-check", userId: ctx.auth.user.id } });
+      await tx.node.createMany({ data: nodes.map((n) => ({ ...n, name: n.type, workflowId: workflow.id })) });
+      await tx.connection.createMany({
+        data: edges.map((e) => ({ ...e, toInput: "target-1", workflowId: workflow.id })),
+      });
+      return workflow;
     });
   }),
 
@@ -54,7 +80,7 @@ export const workflowsRouter = createTRPCRouter({
         nodes: z.array(
           z.object({
             id: z.string(),
-            type: z.string().nullish(),
+            type: z.enum(NodeType),
             position: z.object({ x: z.number(), y: z.number() }),
             data: z.record(z.string(), z.any()),
           }),
@@ -71,57 +97,50 @@ export const workflowsRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const { id, nodes, edges } = input;
+      const workflow = await prisma.workflow.findUniqueOrThrow({ where: { id, userId: ctx.auth.user.id } });
 
-      const workflow = await prisma.workflow.findUniqueOrThrow({
-        where: {
-          id: input.id,
-          userId: ctx.auth.user.id,
-        },
+      const issues = validateGraph({
+        nodes: nodes.map((n) => ({ id: n.id, type: n.type, data: n.data })),
+        edges: edges.map((e) => ({ from: e.source, to: e.target, output: e.sourceHandle || DEFAULT_OUTPUT })),
       });
+      if (issues.length > 0)
+        throw new TRPCError({ code: "BAD_REQUEST", message: [...new Set(issues.map((i) => i.message))].join(". ") });
 
-      return await prisma.$transaction(async (tx) => {
-        // Delete All Nodes
-        await tx.node.deleteMany({
-          where: {
-            workflowId: id,
-          },
+      await prisma.$transaction(async (tx) => {
+        // Nodes keep their row between saves, because a webhook trigger's address and secret hang off it.
+        await tx.connection.deleteMany({ where: { workflowId: id } });
+        await tx.node.deleteMany({ where: { workflowId: id, id: { notIn: nodes.map((n) => n.id) } } });
+        const existing = await tx.node.findMany({
+          where: { id: { in: nodes.map((n) => n.id) } },
+          select: { id: true, workflowId: true },
         });
+        if (existing.some((n) => n.workflowId !== id))
+          throw new TRPCError({ code: "BAD_REQUEST", message: "A node ID is already used by another workflow" });
+        const existingIds = new Set(existing.map((n) => n.id));
 
-        // Create New Nodes
+        const row = (node: (typeof nodes)[number]) => ({
+          name: node.type,
+          type: node.type,
+          position: node.position,
+          data: node.data as Prisma.InputJsonValue,
+        });
+        for (const node of nodes.filter((n) => existingIds.has(n.id)))
+          await tx.node.update({ where: { id: node.id }, data: row(node) });
         await tx.node.createMany({
-          data: nodes.map((node) => ({
-            id: node.id,
-            workflowId: id,
-            name: node.type || "unknown",
-            type: node.type as NodeType,
-            position: node.position,
-            data: node.data || {},
-          })),
+          data: nodes.filter((n) => !existingIds.has(n.id)).map((n) => ({ id: n.id, workflowId: id, ...row(n) })),
         });
-
-        // Create Connections
         await tx.connection.createMany({
           data: edges.map((edge) => ({
             workflowId: id,
             fromNodeId: edge.source,
             toNodeId: edge.target,
-            fromOutput: edge.sourceHandle || "main",
-            toInput: edge.targetHandle || "main",
+            fromOutput: edge.sourceHandle || DEFAULT_OUTPUT,
+            toInput: edge.targetHandle || "target-1",
           })),
         });
-
-        // Update timestamp
-        await tx.workflow.update({
-          where: {
-            id,
-          },
-          data: {
-            updatedAt: new Date(),
-          },
-        });
-
-        return workflow;
+        await tx.workflow.update({ where: { id }, data: { updatedAt: new Date() } });
       });
+      return workflow;
     }),
 
   updateName: protectedProcedure
@@ -159,8 +178,8 @@ export const workflowsRouter = createTRPCRouter({
       id: connection.id,
       source: connection.fromNodeId,
       target: connection.toNodeId,
-      sourceHandle: connection.fromOutput,
-      targetHandle: connection.toInput,
+      sourceHandle: connection.fromOutput === "main" ? DEFAULT_OUTPUT : connection.fromOutput,
+      targetHandle: connection.toInput === "main" ? "target-1" : connection.toInput,
     }));
 
     return {

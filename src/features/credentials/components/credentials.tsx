@@ -1,5 +1,10 @@
 "use client";
 
+import type { Credential } from "@prisma/client";
+import { CredentialType } from "@prisma/client";
+import { formatDistanceToNow } from "date-fns";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   EmptyView,
   EntityContainer,
@@ -11,14 +16,9 @@ import {
   ErrorView,
   LoadingView,
 } from "@/components/entity-components";
-import { useRemoveCredential, useSuspenseCredentials } from "../hooks/use-credentials";
-import { useRouter } from "next/navigation";
-import { useCredentialsParams } from "../hooks/use-credential-params";
 import { useEntitySearch } from "@/hooks/use-entity-search";
-import { formatDistanceToNow } from "date-fns";
-import type { Credential } from "@prisma/client";
-import { CredentialType } from "@prisma/client";
-import Image from "next/image";
+import { useCredentialsParams } from "../hooks/use-credential-params";
+import { useRemoveCredential, useSuspenseCredentials } from "../hooks/use-credentials";
 
 export const CredentialsSearch = () => {
   const [params, setParams] = useCredentialsParams();
@@ -109,7 +109,7 @@ const credentialLogos: Record<CredentialType, string> = {
   [CredentialType.ANTHROPIC]: "/logos/anthropic.svg",
 };
 
-export const CredentialItem = ({ data }: { data: Credential }) => {
+export const CredentialItem = ({ data }: { data: Omit<Credential, "value" | "userId"> }) => {
   const removeCredential = useRemoveCredential();
 
   const handleRemove = () => {

@@ -1,26 +1,28 @@
 "use client";
 
-import { CredentialType } from "@prisma/client";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { useCreateCredential, useUpdateCredential, useSuspenseCredential } from "../hooks/use-credentials";
-import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CredentialType } from "@prisma/client";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
 import z from "zod";
-
-import { Form, FormControl, FormItem, FormField, FormLabel, FormMessage } from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
+import { useCreateCredential, useSuspenseCredential, useUpdateCredential } from "../hooks/use-credentials";
 
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
   type: z.enum(CredentialType),
   value: z.string().min(1, "API key is required"),
 });
+
+/** The stored key is never sent back, so an empty field means "keep it". */
+const editSchema = formSchema.extend({ value: z.string() });
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -35,7 +37,6 @@ interface CredentialFormProps {
     id?: string;
     name: string;
     type: CredentialType;
-    value: string;
   };
 }
 
@@ -49,10 +50,10 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
   const isEdit = !!initialData?.id;
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: initialData || {
-      name: "",
-      type: CredentialType.OPENAI,
+    resolver: zodResolver(isEdit ? editSchema : formSchema),
+    defaultValues: {
+      name: initialData?.name ?? "",
+      type: initialData?.type ?? CredentialType.OPENAI,
       value: "",
     },
   });
@@ -65,14 +66,14 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
           ...values,
         },
         {
-          onSuccess: (data) => {
+          onSuccess: () => {
             router.push("/credentials");
           },
         },
       );
     } else {
       await createCredential.mutateAsync(values, {
-        onSuccess: (data) => {
+        onSuccess: () => {
           router.push("/credentials");
         },
         onError: (error) => {
@@ -144,7 +145,11 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
                   <FormItem>
                     <FormLabel>API Key</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="sk-..." {...field} />
+                      <Input
+                        type="password"
+                        placeholder={isEdit ? "Leave empty to keep the current key" : "sk-..."}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
