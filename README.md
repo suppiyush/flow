@@ -88,7 +88,7 @@ Measured on one laptop (Intel i5-11260H, 32 GB RAM, Windows 11) with a productio
 | Resuming a 5-node run that failed at the last node | 1 request, 569 ms |  |
 | App killed 3 times, each with 20 runs in progress | 60 of 60 runs finished, 21 of 300 requests sent twice |  |
 
-Times are medians: 7 runs for the first three tests, 3 for throughput and resuming. The webhook test was run once. P50 and P99 count from the moment the batch of 100 was sent.
+Times are medians: 7 runs for the first three tests, 3 for throughput and resuming. The webhook test ran three times with the same counts. P50 and P99 count from the moment the batch of 100 was sent.
 
 Raw results are in [`bench/results`](bench/results). To repeat them, start PostgreSQL as described below, then:
 
