@@ -46,7 +46,10 @@ async function portFree(port) {
   });
 }
 
-/** Mock API. Every path waits `ms`. It logs each hit so we can count side effects and overlap. */
+/**
+ * Mock API. Every path waits `ms`. It logs each hit so we can count side effects and overlap.
+ * @returns {Promise<any>}
+ */
 export function startMock() {
   const state = { hits: [], active: 0, maxActive: 0, failNext: new Map() };
   const server = http.createServer((req, res) => {
@@ -85,6 +88,8 @@ export function startMock() {
 }
 
 export class Stack {
+  /** @type {pg.Pool} */
+  db;
   constructor(appDir, { tick } = {}) {
     this.tick = tick;
     this.appDir = path.resolve(appDir);
@@ -117,15 +122,27 @@ export class Stack {
   async start() {
     for (const p of [APP_PORT, INNGEST_PORT]) if (!(await portFree(p))) throw new Error(`Port ${p} is in use`);
     this.startApp();
-    const bin = path.resolve("node_modules/inngest-cli/bin", process.platform === "win32" ? "inngest.exe" : "inngest");
-    const log = openSync(path.join(this.logDir, "inngest.log"), "w");
-    this.inngest = spawn(
-      bin,
-      ["dev", "--no-discovery", "-p", String(INNGEST_PORT), "-u", `${APP}/api/inngest`, ...(this.tick ? ["--tick", this.tick] : [])],
-      { cwd: os.tmpdir(), stdio: ["ignore", log, log] },
-    );
+    this.startInngest();
     await this.waitForApp();
     await this.waitForSync();
+  }
+
+  startInngest() {
+    const bin = path.resolve("node_modules/inngest-cli/bin", process.platform === "win32" ? "inngest.exe" : "inngest");
+    const log = openSync(path.join(this.logDir, "inngest.log"), "a");
+    this.inngest = spawn(
+      bin,
+      [
+        "dev",
+        "--no-discovery",
+        "-p",
+        String(INNGEST_PORT),
+        "-u",
+        `${APP}/api/inngest`,
+        ...(this.tick ? ["--tick", this.tick] : []),
+      ],
+      { cwd: os.tmpdir(), stdio: ["ignore", log, log] },
+    );
   }
 
   startApp() {
@@ -148,13 +165,20 @@ export class Stack {
     });
   }
 
+  killInngest() {
+    killTree(this.inngest);
+  }
+
   killApp() {
     killTree(this.app);
   }
 
   async waitForApp() {
     for (let i = 0; i < 120; i++) {
-      const ok = await fetch(`${APP}/login`).then((r) => r.ok, () => false);
+      const ok = await fetch(`${APP}/login`).then(
+        (r) => r.ok,
+        () => false,
+      );
       if (ok) return;
       await sleep(250);
     }
@@ -167,7 +191,10 @@ export class Stack {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ query: "{ functions { id } }" }),
-      }).then(async (r) => (await r.json()).data?.functions?.length ?? 0, () => 0);
+      }).then(
+        async (r) => (await r.json()).data?.functions?.length ?? 0,
+        () => 0,
+      );
       if (n > 0) return;
       await sleep(250);
     }
@@ -184,15 +211,22 @@ export class Stack {
 export class User {
   static async signUp() {
     const u = new User();
-    const res = await fetch(`${APP}/api/auth/sign-up/email`, {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: ORIGIN },
-      body: JSON.stringify({
-        name: "bench",
-        email: `bench-${randomBytes(6).toString("hex")}@example.test`,
-        password: randomBytes(12).toString("hex"),
-      }),
-    });
+    const signUp = () =>
+      fetch(`${APP}/api/auth/sign-up/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({
+          name: "bench",
+          email: `bench-${randomBytes(6).toString("hex")}@example.test`,
+          password: randomBytes(12).toString("hex"),
+        }),
+      });
+    let res = await signUp();
+    // Better Auth limits sign-ups in production mode. Wait instead of switching the limit off.
+    for (let i = 0; res.status === 429 && i < 20; i++) {
+      await sleep(2000);
+      res = await signUp();
+    }
     if (!res.ok) throw new Error(`sign-up failed: ${res.status} ${await res.text()}`);
     u.cookie = res.headers
       .getSetCookie()

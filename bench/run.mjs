@@ -4,17 +4,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
   APP,
-  Stack,
-  User,
   httpNode,
   machine,
   median,
   percentile,
   pool,
+  Stack,
   sleep,
   startMock,
   stripeEvent,
   stripeSignature,
+  User,
   waitForRuns,
 } from "./lib.mjs";
 
@@ -64,20 +64,38 @@ const scenarios = {
   // 8 independent 200 ms requests. Ideal is about 200 ms, one by one is at least 1600 ms.
   async parallel(ctx) {
     const names = Array.from({ length: 8 }, (_, i) => `n${i}`);
-    return timeWorkflow(ctx, names.map((n) => httpNode(n, 200)), names.map((n) => ["t", n]));
+    return timeWorkflow(
+      ctx,
+      names.map((n) => httpNode(n, 200)),
+      names.map((n) => ["t", n]),
+    );
   },
 
   // a -> (b, c, d); b -> e -> g; c, d -> f -> g. Longest path is 4 of the 7 nodes.
   async mixed(ctx) {
     const nodes = ["a", "b", "c", "d", "e", "f", "g"].map((n) => httpNode(n, 200));
-    const edges = [["t", "a"], ["a", "b"], ["a", "c"], ["a", "d"], ["b", "e"], ["c", "f"], ["d", "f"], ["e", "g"], ["f", "g"]];
+    const edges = [
+      ["t", "a"],
+      ["a", "b"],
+      ["a", "c"],
+      ["a", "d"],
+      ["b", "e"],
+      ["c", "f"],
+      ["d", "f"],
+      ["e", "g"],
+      ["f", "g"],
+    ];
     return { ...(await timeWorkflow(ctx, nodes, edges)), nodes: 7, longestPath: 4 };
   },
 
   // A chain of 10 requests that return at once, so nearly all the time is engine and queue overhead.
   async overhead(ctx) {
     const names = Array.from({ length: 10 }, (_, i) => `n${i}`);
-    const r = await timeWorkflow(ctx, names.map((n) => httpNode(n, 0)), names.map((n, i) => [i ? names[i - 1] : "t", n]));
+    const r = await timeWorkflow(
+      ctx,
+      names.map((n) => httpNode(n, 0)),
+      names.map((n, i) => [i ? names[i - 1] : "t", n]),
+    );
     return { ...r, perNodeMs: r.medianMs / names.length };
   },
 
@@ -86,7 +104,16 @@ const scenarios = {
     const users = await pool(Array(10).fill(0), 5, () => User.signUp());
     const nodes = ["a", "b", "c"].map((n) => httpNode(n, 50));
     const wfs = await pool(users, 5, (u) =>
-      u.createWorkflow([trigger, ...nodes], [["t", "a"], ["a", "b"], ["b", "c"]]).then((wf) => ({ u, wf })),
+      u
+        .createWorkflow(
+          [trigger, ...nodes],
+          [
+            ["t", "a"],
+            ["a", "b"],
+            ["b", "c"],
+          ],
+        )
+        .then((wf) => ({ u, wf })),
     );
     const rounds = [];
     for (let round = 0; round < 4; round++) {
@@ -94,7 +121,12 @@ const scenarios = {
       const before = new Set((await stack.db.query(`SELECT id FROM "Execution"`)).rows.map((r) => r.id));
       const t0 = Date.now();
       await Promise.all(jobs.map(({ u, wf }) => u.mutate("workflows.execute", { id: wf.id })));
-      const { rows, timedOut } = await waitForRuns(stack.db, wfs.map((w) => w.wf.id), (round + 1) * 100, 120_000);
+      const { rows, timedOut } = await waitForRuns(
+        stack.db,
+        wfs.map((w) => w.wf.id),
+        (round + 1) * 100,
+        120_000,
+      );
       const mine = rows.filter((r) => !before.has(r.id));
       const lat = mine.filter((r) => r.completedAt).map((r) => r.completedAt - t0);
       const seconds = Math.max(...lat) / 1000;
@@ -130,7 +162,9 @@ const scenarios = {
     await sleep(3000);
     const { rows, timedOut } = await waitForRuns(stack.db, [hook.workflowId], 100, 120_000);
     await sleep(3000); // allow late duplicates to appear
-    const total = (await stack.db.query(`SELECT count(*)::int n FROM "Execution" WHERE "workflowId"=$1`, [hook.workflowId])).rows[0].n;
+    const total = (
+      await stack.db.query(`SELECT count(*)::int n FROM "Execution" WHERE "workflowId"=$1`, [hook.workflowId])
+    ).rows[0].n;
     return {
       deliveries: 1000,
       uniqueEvents: 100,
@@ -155,7 +189,9 @@ const scenarios = {
     for (let trial = 0; trial < 3; trial++) {
       mock.reset();
       const ids = Array.from({ length: 20 }, (_, i) => `evt_crash${trial}_${i}`);
-      const accepted = (await Promise.all(ids.map((id) => hook.send(stripeEvent(id))))).filter((s) => s === 200 || s === 500).length;
+      const accepted = (await Promise.all(ids.map((id) => hook.send(stripeEvent(id))))).filter(
+        (s) => s === 200 || s === 500,
+      ).length;
       while (mock.hits.length < 30) await sleep(5); // well into the runs
       stack.killApp();
       const callsBeforeKill = mock.hits.length;
@@ -183,7 +219,7 @@ const scenarios = {
     return { note: "Totals are cumulative over trials. Each finished run makes 5 distinct calls.", trials };
   },
 
-  // A chain of 5 where the last node fails once. Then get to success the cheapest way the version offers.
+  // A chain of 5 where the last node keeps failing with a 400 until the run has failed. Then get to success the cheapest way the version offers.
   async resume({ stack, mock, user }) {
     const names = ["a", "b", "c", "d", "e"];
     const wf = await user.createWorkflow(
@@ -193,14 +229,15 @@ const scenarios = {
     const samples = [];
     const calls = [];
     let method = "";
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       mock.reset();
-      mock.failNext.set("e", 1);
+      mock.failNext.set("e", Number.POSITIVE_INFINITY);
       await user.mutate("workflows.execute", { id: wf.id });
-      const first = await waitForRuns(stack.db, [wf.id], i * 2 + 1, 120_000);
+      const first = await waitForRuns(stack.db, [wf.id], i * 2 + 1, 400_000);
       if (first.timedOut) throw new Error("first run did not finish");
       const failed = first.rows.filter((r) => r.status === "FAILED").sort((a, b) => b.startedAt - a.startedAt)[0];
       if (!failed) throw new Error("expected a failed run");
+      mock.failNext.clear();
       const before = mock.hits.length;
       const t0 = Date.now();
       try {
@@ -214,12 +251,10 @@ const scenarios = {
       const second = await waitForRuns(stack.db, [wf.id], i * 2 + 2, 120_000);
       const last = second.rows.sort((a, b) => b.completedAt - a.completedAt)[0];
       if (last.status !== "SUCCESS") throw new Error("second run failed");
-      if (i > 0) {
-        samples.push(last.completedAt - t0);
-        calls.push(mock.hits.length - before);
-      }
+      samples.push(last.completedAt - t0);
+      calls.push(mock.hits.length - before);
     }
-    return { method, reps: 5, medianMs: median(samples), nodeCallsToRecover: median(calls), samples };
+    return { method, reps: samples.length, medianMs: median(samples), nodeCallsToRecover: median(calls), samples };
   },
 };
 
@@ -281,7 +316,7 @@ for (const name of wanted) {
       result,
     };
     writeFileSync(`${args.out}/${args.label}-${name}.json`, `${JSON.stringify(record, null, 2)}\n`);
-    const { samples, rounds, ...short } = result;
+    const short = { ...result, samples: undefined, rounds: undefined };
     console.log(name, `(${record.tookSeconds}s)`, JSON.stringify(short));
   } catch (e) {
     console.error(name, "ERROR", e.message);
