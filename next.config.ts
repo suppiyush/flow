@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   turbopack: { root: process.cwd() },
   outputFileTracingRoot: process.cwd(),
   async redirects() {

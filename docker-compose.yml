@@ -1,0 +1,54 @@
+# Everything needed to try Flow locally: docker compose up --build
+# The secrets below are for local use only. Values are written out on purpose, so a .env file is never read.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: flow
+      POSTGRES_PASSWORD: flow
+      POSTGRES_DB: flow
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the first start briefly runs a server that only listens on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "flow"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    build: { context: ., target: migrate }
+    environment:
+      DATABASE_URL: postgresql://flow:flow@db:5432/flow
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: { context: ., target: app }
+    environment:
+      DATABASE_URL: postgresql://flow:flow@db:5432/flow
+      BETTER_AUTH_URL: http://localhost:3100
+      BETTER_AUTH_SECRET: local-only-secret-for-docker-compose
+      ENCRYPTION_KEY: local-only-key-for-docker-compose
+      INNGEST_DEV: http://inngest:8288
+      DEMO_API_URL: http://demo-api:4010
+      OUTBOUND_ALLOWLIST: demo-api:4010
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  inngest:
+    image: inngest/inngest:v1.17.5
+    command: inngest dev --no-discovery -u http://app:3000/api/inngest
+    ports:
+      - "127.0.0.1:8288:8288"
+    depends_on: [app]
+
+  demo-api:
+    image: node:22-bookworm-slim
+    command: node /demo-api.mjs
+    volumes:
+      - ./scripts/demo-api.mjs:/demo-api.mjs:ro
+
+volumes:
+  db:
