@@ -129,7 +129,7 @@ Settings for a hosted copy on free plans, besides the database address and secre
 | Variable | Value | Why |
 |---|---|---|
 | `MAX_STEPS_PER_USER` | `5` | Inngest's free plan runs 5 steps at once |
-| `RESEND_CRON` | `*/10 * * * *` | Running every minute would use up the monthly quota. A run that failed to queue can wait about 10 minutes. |
+| `RESEND_CRON` | `*/30 * * * *` | Running every minute would use up the monthly quota and keep a serverless database awake. A run that failed to queue can wait about 30 minutes. |
 | `DEMO_API_URL` | `https://<your domain>/api/demo` | Turns on the example workflow |
 | `INNGEST_DEV`, `NEXT_PUBLIC_INNGEST_DEV`, `OUTBOUND_ALLOWLIST` | not set | For local use only |
 
