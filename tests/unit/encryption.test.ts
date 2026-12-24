@@ -19,7 +19,7 @@ it("rejects a changed value", () => {
   expect(() => decrypt(`v2:${bytes.toString("base64")}`)).toThrow();
 });
 
-it("still reads values saved in the old format", () => {
+it("reads values in Cryptr's format", () => {
   vi.stubEnv("ENCRYPTION_KEY", "test-only-key");
   expect(decrypt(new Cryptr("test-only-key").encrypt("old"))).toBe("old");
 });

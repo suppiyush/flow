@@ -219,7 +219,7 @@ const scenarios = {
     return { note: "Totals are cumulative over trials. Each finished run makes 5 distinct calls.", trials };
   },
 
-  // A chain of 5 where the last node keeps failing with a 400 until the run has failed. Then get to success the cheapest way the version offers.
+  // A chain of 5 where the last node keeps failing with a 400 until the run has failed. Then resume it.
   async resume({ stack, mock, user }) {
     const names = ["a", "b", "c", "d", "e"];
     const wf = await user.createWorkflow(
@@ -228,7 +228,6 @@ const scenarios = {
     );
     const samples = [];
     const calls = [];
-    let method = "";
     for (let i = 0; i < 3; i++) {
       mock.reset();
       mock.failNext.set("e", Number.POSITIVE_INFINITY);
@@ -240,44 +239,34 @@ const scenarios = {
       mock.failNext.clear();
       const before = mock.hits.length;
       const t0 = Date.now();
-      try {
-        await user.mutate("executions.resume", { id: failed.id });
-        method = "resume from failed node";
-      } catch (e) {
-        if (!/No procedure found|NOT_FOUND/.test(String(e))) throw e;
-        await user.mutate("workflows.execute", { id: wf.id });
-        method = "run again from the start (no resume available)";
-      }
+      await user.mutate("executions.resume", { id: failed.id });
       const second = await waitForRuns(stack.db, [wf.id], i * 2 + 2, 120_000);
       const last = second.rows.sort((a, b) => b.completedAt - a.completedAt)[0];
       if (last.status !== "SUCCESS") throw new Error("second run failed");
       samples.push(last.completedAt - t0);
       calls.push(mock.hits.length - before);
     }
-    return { method, reps: samples.length, medianMs: median(samples), nodeCallsToRecover: median(calls), samples };
+    return {
+      method: "resume from failed node",
+      reps: samples.length,
+      medianMs: median(samples),
+      nodeCallsToRecover: median(calls),
+      samples,
+    };
   },
 };
 
-/** A workflow started by a Stripe trigger. Signs deliveries when the version supports secrets. */
+/** A workflow started by a Stripe trigger, with signed deliveries. */
 async function stripeWorkflow(user, nodes, edges) {
   const wf = await user.createWorkflow([["t", "STRIPE_TRIGGER"], ...nodes], edges);
   const secret = "whsec_benchmark_only";
-  let url = `${APP}/api/webhooks/stripe?workflowId=${wf.id}`;
-  let signed = false;
-  try {
-    const t = await user.mutate("webhooks.configure", { workflowId: wf.id, nodeId: wf.nodeId("t"), secret });
-    url = `${APP}${t.path}`;
-    signed = true;
-  } catch (e) {
-    if (!/No procedure found|NOT_FOUND/.test(String(e))) throw e;
-  }
+  const trigger = await user.mutate("webhooks.configure", { workflowId: wf.id, nodeId: wf.nodeId("t"), secret });
   return {
     workflowId: wf.id,
     async send(event) {
       const body = JSON.stringify(event);
-      const headers = { "content-type": "application/json" };
-      if (signed) headers["stripe-signature"] = stripeSignature(body, secret);
-      return fetch(url, { method: "POST", headers, body }).then(
+      const headers = { "content-type": "application/json", "stripe-signature": stripeSignature(body, secret) };
+      return fetch(`${APP}${trigger.path}`, { method: "POST", headers, body }).then(
         async (r) => {
           await r.text();
           return r.status;

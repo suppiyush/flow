@@ -3,7 +3,7 @@ import Cryptr from "cryptr";
 
 /**
  * AES-256-GCM. The key is derived from ENCRYPTION_KEY once per process, because deriving it is slow
- * on purpose. Cryptr derives it again for every value, which blocked the server on each webhook.
+ * on purpose and would block the server if it ran for every value.
  */
 const PREFIX = "v2:";
 let cachedKey: Buffer | undefined;
@@ -27,7 +27,7 @@ export function encrypt(text: string): string {
 }
 
 export function decrypt(value: string): string {
-  // Values saved before this format was introduced
+  // Values without the prefix are in Cryptr's format
   if (!value.startsWith(PREFIX)) return new Cryptr(secretKey()).decrypt(value);
   const bytes = Buffer.from(value.slice(PREFIX.length), "base64");
   const decipher = createDecipheriv("aes-256-gcm", key(), bytes.subarray(0, 12), { authTagLength: 16 });
