@@ -122,7 +122,7 @@ The planner is also tested with random graphs, checked against the rules written
 
 ## Deployment
 
-The [live demo](https://flow-phi-coral-46.vercel.app) is published by Vercel from the `deploy` branch, not from `main`. `main` has the latest code, so the demo can be behind it and may not have everything described here. To see the current version, use the [quick start](#quick-start).
+The [live demo](https://flow-phi-coral-46.vercel.app) is published by Vercel from the `production` branch, not from `main`. `main` has the latest code, so the demo can be behind it and may not have everything described here. To see the current version, use the [quick start](#quick-start).
 
 ## Limitations
 
