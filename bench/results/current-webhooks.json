@@ -1,7 +1,7 @@
 {
   "scenario": "webhooks",
   "label": "current",
-  "commit": "48484af",
+  "commit": "d1ad3d9",
   "inngestTickMs": 150,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {

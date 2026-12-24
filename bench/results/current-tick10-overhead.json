@@ -1,7 +1,7 @@
 {
   "scenario": "overhead",
   "label": "current-tick10",
-  "commit": "ca83107",
+  "commit": "58622ab",
   "inngestTickMs": 10,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
