@@ -8,9 +8,8 @@ The interesting part is the engine: it runs independent nodes in parallel, follo
 
 ## Quick start
 
-You need Docker. No accounts or API keys.
-
 ```bash
+# You need Docker. No accounts or API keys.
 docker compose up --build
 ```
 
