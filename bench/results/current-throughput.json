@@ -1,7 +1,7 @@
 {
   "scenario": "throughput",
   "label": "current",
-  "commit": "58622ab",
+  "commit": "1f2e1c8",
   "inngestTickMs": 150,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
@@ -11,13 +11,13 @@
     "os": "win32 10.0.26300",
     "node": "v22.14.0"
   },
-  "startedAt": "2026-12-23T19:38:39.415Z",
-  "tookSeconds": 50,
+  "startedAt": "2026-12-24T05:28:30.931Z",
+  "tookSeconds": 70,
   "result": {
     "note": "Latency is from the moment the batch of 100 was sent to the end of each run.",
-    "medianRunsPerSecond": 10.419922892570595,
-    "medianP50Ms": 8091,
-    "medianP99Ms": 9596,
+    "medianRunsPerSecond": 11.353315168029065,
+    "medianP50Ms": 8037.5,
+    "medianP99Ms": 8777,
     "failed": 0,
     "rounds": [
       {
@@ -25,27 +25,27 @@
         "succeeded": 100,
         "failed": 0,
         "timedOut": false,
-        "runsPerSecond": 11.401208528103979,
-        "p50Ms": 7432.5,
-        "p99Ms": 8560
+        "runsPerSecond": 11.353315168029065,
+        "p50Ms": 7781.5,
+        "p99Ms": 8777
       },
       {
         "runs": 100,
         "succeeded": 100,
         "failed": 0,
         "timedOut": false,
-        "runsPerSecond": 10.257462303826033,
-        "p50Ms": 8091,
-        "p99Ms": 9748
+        "runsPerSecond": 12.045290291496025,
+        "p50Ms": 8037.5,
+        "p99Ms": 8301
       },
       {
         "runs": 100,
         "succeeded": 100,
         "failed": 0,
         "timedOut": false,
-        "runsPerSecond": 10.419922892570595,
-        "p50Ms": 8348.5,
-        "p99Ms": 9596
+        "runsPerSecond": 9.984025559105431,
+        "p50Ms": 9155,
+        "p99Ms": 9815
       }
     ]
   }

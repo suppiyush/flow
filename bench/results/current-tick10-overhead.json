@@ -1,7 +1,7 @@
 {
   "scenario": "overhead",
   "label": "current-tick10",
-  "commit": "58622ab",
+  "commit": "1f2e1c8",
   "inngestTickMs": 10,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
@@ -11,15 +11,15 @@
     "os": "win32 10.0.26300",
     "node": "v22.14.0"
   },
-  "startedAt": "2026-12-23T19:38:25.478Z",
-  "tookSeconds": 5,
+  "startedAt": "2026-12-24T05:33:48.814Z",
+  "tookSeconds": 6,
   "result": {
     "reps": 7,
-    "medianMs": 478,
-    "minMs": 455,
-    "maxMs": 644,
+    "medianMs": 674,
+    "minMs": 502,
+    "maxMs": 745,
     "maxRequestsAtOnce": 1,
-    "samples": [644, 485, 455, 502, 457, 461, 478],
-    "perNodeMs": 47.8
+    "samples": [677, 743, 674, 651, 502, 527, 745],
+    "perNodeMs": 67.4
   }
 }

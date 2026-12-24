@@ -1,7 +1,7 @@
 {
   "scenario": "webhooks",
   "label": "current",
-  "commit": "d1ad3d9",
+  "commit": "1f2e1c8",
   "inngestTickMs": 150,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
@@ -11,8 +11,8 @@
     "os": "win32 10.0.26300",
     "node": "v22.14.0"
   },
-  "startedAt": "2026-12-23T19:53:59.612Z",
-  "tookSeconds": 20,
+  "startedAt": "2026-12-24T05:29:50.711Z",
+  "tookSeconds": 22,
   "result": {
     "deliveries": 1000,
     "uniqueEvents": 100,
@@ -22,7 +22,7 @@
     "responses": {
       "200": 1000
     },
-    "acceptMs": 10416,
+    "acceptMs": 11819,
     "timedOut": false
   }
 }

@@ -1,7 +1,7 @@
 {
   "scenario": "mixed",
   "label": "current",
-  "commit": "58622ab",
+  "commit": "1f2e1c8",
   "inngestTickMs": 150,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
@@ -11,15 +11,15 @@
     "os": "win32 10.0.26300",
     "node": "v22.14.0"
   },
-  "startedAt": "2026-12-23T19:36:55.652Z",
-  "tookSeconds": 19,
+  "startedAt": "2026-12-24T05:27:35.617Z",
+  "tookSeconds": 20,
   "result": {
     "reps": 7,
-    "medianMs": 2217,
-    "minMs": 2198,
-    "maxMs": 2381,
+    "medianMs": 2479,
+    "minMs": 2214,
+    "maxMs": 2538,
     "maxRequestsAtOnce": 3,
-    "samples": [2381, 2208, 2235, 2213, 2198, 2217, 2241],
+    "samples": [2498, 2538, 2347, 2523, 2341, 2214, 2479],
     "nodes": 7,
     "longestPath": 4
   }

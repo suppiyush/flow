@@ -69,6 +69,7 @@ flowchart LR
 | One branch fails | Other branches finish. Nodes below the failure are blocked. The run fails and can be resumed. |
 | The app dies during a run | Inngest calls the step again after restart. Finished nodes don't repeat. |
 | Inngest is down when a webhook arrives | Flow answers 200 and queues the run later |
+| The database is too busy to save a webhook | Flow answers 500, so the sender tries again. Stripe does, and so does the Google Forms script. |
 | The same webhook arrives again | Flow answers 200 and does nothing |
 | Bad signature or unknown address | The same 401 for both |
 
@@ -76,19 +77,21 @@ flowchart LR
 
 ## Benchmarks
 
-Measured on one laptop (Intel i5-11260H, 32 GB RAM, Windows 11) with a production build, local PostgreSQL and **Inngest's dev server**. These are not production numbers. The dev server checks its queue every 150 ms, which adds a wait before every step, so the last column repeats some tests with a 10 ms check.
+Measured on one laptop (Intel i5-11260H, 32 GB RAM, Windows 11), plugged in and in its fastest power mode, with a production build, local PostgreSQL and **Inngest's dev server**. These are not production numbers. The dev server checks its queue every 150 ms, which adds a wait before every step, so the last column repeats some tests with a 10 ms check.
 
 | Test | Result | With a 10 ms check |
 |---|---|---|
-| 8 independent 200 ms requests | 1,317 ms | 677 ms |
-| 7 requests of 200 ms with branches and joins, longest path 4 | 2,217 ms | 1,243 ms |
-| Engine and queue time per node, in a chain of 10 instant requests | 193 ms | 48 ms |
-| 100 runs at once from 10 users, 3 nodes each | 10.4 runs/s, P50 8.1 s, P99 9.6 s, 0 failed |  |
+| 8 independent 200 ms requests | 1,468 ms | 714 ms |
+| 7 requests of 200 ms with branches and joins, longest path 4 | 2,479 ms | 1,428 ms |
+| Engine and queue time per node, in a chain of 10 instant requests | 195 ms | 67 ms |
+| 100 runs at once from 10 users, 3 nodes each | 11.4 runs/s, P50 8.0 s, P99 8.8 s, 0 failed |  |
 | 1,000 signed webhook deliveries of 100 events | 100 runs, all answered 200 |  |
-| Resuming a 5-node run that failed at the last node | 1 request, 569 ms |  |
-| App killed 3 times, each with 20 runs in progress | 60 of 60 runs finished, 21 of 300 requests sent twice |  |
+| Resuming a 5-node run that failed at the last node | 1 request, 574 ms |  |
+| App killed 3 times, each with 20 runs in progress | 60 of 60 runs finished, 30 of 300 requests sent twice |  |
 
 Times are medians: 7 runs for the first three tests, 3 for throughput and resuming. The webhook test ran three times with the same counts. P50 and P99 count from the moment the batch of 100 was sent.
+
+The machine matters a lot. On battery in a power-saving mode, the same laptop managed 3.6 runs/s, and 40 of 3,000 webhook deliveries were answered with 500 because the database was too busy. All 100 events in each test still ran exactly once, because later deliveries of the same events got through.
 
 Raw results are in [`bench/results`](bench/results). To repeat them, start PostgreSQL as described below, then:
 
@@ -122,7 +125,7 @@ The planner is also tested with random graphs, checked against the rules written
 
 ## Deployment
 
-The [live demo](https://flow-phi-coral-46.vercel.app) is published by Vercel from the `production` branch, not from `main`. `main` has the latest code, so the demo can be behind it and may not have everything described here. To see the current version, use the [quick start](#quick-start).
+The [live demo](https://flow-phi-coral-46.vercel.app) is published by Vercel from `main`.
 
 Settings for a hosted copy on free plans, besides the database address and secrets:
 

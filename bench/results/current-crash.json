@@ -1,7 +1,7 @@
 {
   "scenario": "crash",
   "label": "current",
-  "commit": "58622ab",
+  "commit": "1f2e1c8",
   "inngestTickMs": 150,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
@@ -11,7 +11,7 @@
     "os": "win32 10.0.26300",
     "node": "v22.14.0"
   },
-  "startedAt": "2026-12-23T19:40:54.850Z",
+  "startedAt": "2026-12-24T05:30:39.198Z",
   "tookSeconds": 142,
   "result": {
     "note": "Totals are cumulative over trials. Each finished run makes 5 distinct calls.",
@@ -26,13 +26,13 @@
         "unfinishedTotal": 0,
         "rowsTotal": 20,
         "distinctNodeCalls": 100,
-        "repeatedNodeCalls": 1,
+        "repeatedNodeCalls": 10,
         "timedOut": false
       },
       {
         "runsStarted": 20,
         "accepted": 20,
-        "callsBeforeKill": 31,
+        "callsBeforeKill": 30,
         "reachedLastNode": 20,
         "succeededTotal": 40,
         "failedTotal": 0,
@@ -45,7 +45,7 @@
       {
         "runsStarted": 20,
         "accepted": 20,
-        "callsBeforeKill": 32,
+        "callsBeforeKill": 30,
         "reachedLastNode": 20,
         "succeededTotal": 60,
         "failedTotal": 0,

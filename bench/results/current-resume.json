@@ -1,7 +1,7 @@
 {
   "scenario": "resume",
   "label": "current",
-  "commit": "58622ab",
+  "commit": "1f2e1c8",
   "inngestTickMs": 150,
   "environment": "Local machine, Inngest dev server, production Next.js build, local PostgreSQL in Docker",
   "machine": {
@@ -11,13 +11,13 @@
     "os": "win32 10.0.26300",
     "node": "v22.14.0"
   },
-  "startedAt": "2026-12-23T19:40:07.811Z",
+  "startedAt": "2026-12-24T05:30:21.304Z",
   "tookSeconds": 9,
   "result": {
     "method": "resume from failed node",
     "reps": 3,
-    "medianMs": 569,
+    "medianMs": 574,
     "nodeCallsToRecover": 1,
-    "samples": [569, 553, 712]
+    "samples": [848, 569, 574]
   }
 }
