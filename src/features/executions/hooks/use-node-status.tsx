@@ -7,9 +7,14 @@ import { fetchNodeStatusToken } from "@/inngest/actions";
 
 const StatusContext = createContext<ReadonlyMap<string, NodeStatus>>(new Map());
 
+// Set here because the library's own detection falls back to localhost in a production Next.js build.
+const INNGEST_URL = process.env.NEXT_PUBLIC_INNGEST_DEV || "https://api.inngest.com";
+
+const refreshToken = async () => ({ ...(await fetchNodeStatusToken()), app: { apiBaseUrl: INNGEST_URL } });
+
 /** One subscription for the whole editor. Shows the newest run of the nodes on screen. */
 export function NodeStatusProvider({ nodeIds, children }: { nodeIds: ReadonlySet<string>; children: ReactNode }) {
-  const { data } = useInngestSubscription({ refreshToken: fetchNodeStatusToken });
+  const { data } = useInngestSubscription({ refreshToken });
 
   const statuses = useMemo(() => {
     const seenRuns = new Set<string>();
