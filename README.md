@@ -120,6 +120,10 @@ npm run build && npm run test:e2e   # the real app with Inngest; takes about 2 m
 
 The planner is also tested with random graphs, checked against the rules written a second time in the test. Integration tests use a real PostgreSQL database. End-to-end tests start the production build and Inngest, and include stopping both in the middle.
 
+## Deployment
+
+The [live demo](https://flow-phi-coral-46.vercel.app) is published by Vercel from the `deploy` branch, not from `main`. `main` has the latest code, so the demo can be behind it and may not have everything described here. To see the current version, use the [quick start](#quick-start).
+
 ## Limitations
 
 - Side effects are at-least-once, as described above.
