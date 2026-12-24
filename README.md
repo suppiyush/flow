@@ -124,6 +124,15 @@ The planner is also tested with random graphs, checked against the rules written
 
 The [live demo](https://flow-phi-coral-46.vercel.app) is published by Vercel from the `production` branch, not from `main`. `main` has the latest code, so the demo can be behind it and may not have everything described here. To see the current version, use the [quick start](#quick-start).
 
+Settings for a hosted copy on free plans, besides the database address and secrets:
+
+| Variable | Value | Why |
+|---|---|---|
+| `MAX_STEPS_PER_USER` | `5` | Inngest's free plan runs 5 steps at once |
+| `RESEND_CRON` | `*/10 * * * *` | Running every minute would use up the monthly quota. A run that failed to queue can wait about 10 minutes. |
+| `DEMO_API_URL` | `https://<your domain>/api/demo` | Turns on the example workflow |
+| `INNGEST_DEV`, `NEXT_PUBLIC_INNGEST_DEV`, `OUTBOUND_ALLOWLIST` | not set | For local use only |
+
 ## Limitations
 
 - Side effects are at-least-once, as described above.

@@ -59,6 +59,6 @@ export const executeWorkflow = inngest.createFunction(
 
 export const resendPendingExecutions = inngest.createFunction(
   { id: "resend-pending-executions", retries: 0, concurrency: 1 },
-  { cron: "* * * * *" },
+  { cron: process.env.RESEND_CRON || "* * * * *" },
   ({ step }) => step.run("resend", () => resendPending()),
 );

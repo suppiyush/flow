@@ -82,7 +82,7 @@ export async function dispatchExecution(executionId: string): Promise<boolean> {
   return true;
 }
 
-/** Sends runs that were saved but never reached Inngest. Runs every minute. */
+/** Sends runs that were saved but never reached Inngest. Runs every minute unless RESEND_CRON says otherwise. */
 export async function resendPending(olderThanMs = 30_000): Promise<number> {
   const stranded = await prisma.execution.findMany({
     where: { status: "PENDING", dispatchedAt: null, createdAt: { lt: new Date(Date.now() - olderThanMs) } },

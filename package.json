@@ -10,14 +10,12 @@
     "lint": "biome check",
     "format": "biome format --write",
     "inngest:dev": "inngest-cli dev -u http://localhost:3100/api/inngest --no-discovery",
-    "dev:all": "mprocs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit --project integration",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "vitest run --project e2e",
-    "bench": "node bench/run.mjs",
-    "demo-api": "node scripts/demo-api.mjs"
+    "bench": "node bench/run.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.63",

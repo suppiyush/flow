@@ -30,8 +30,8 @@ services:
       BETTER_AUTH_SECRET: local-only-secret-for-docker-compose
       ENCRYPTION_KEY: local-only-key-for-docker-compose
       INNGEST_DEV: http://inngest:8288
-      DEMO_API_URL: http://demo-api:4010
-      OUTBOUND_ALLOWLIST: demo-api:4010
+      DEMO_API_URL: http://app:3000/api/demo
+      OUTBOUND_ALLOWLIST: app:3000
     ports:
       - "127.0.0.1:3100:3000"
     depends_on:
@@ -43,12 +43,6 @@ services:
     ports:
       - "127.0.0.1:8288:8288"
     depends_on: [app]
-
-  demo-api:
-    image: node:22-bookworm-slim
-    command: node /demo-api.mjs
-    volumes:
-      - ./scripts/demo-api.mjs:/demo-api.mjs:ro
 
 volumes:
   db:
